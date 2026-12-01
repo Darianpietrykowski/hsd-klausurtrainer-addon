@@ -82,6 +82,17 @@ def init_db() -> None:
                 possible REAL NOT NULL,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS agy_jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_type TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                payload_json TEXT NOT NULL,
+                result_json TEXT,
+                attempt_id INTEGER,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            );
             """
         )
         conn.execute(
@@ -412,3 +423,66 @@ def get_stats(notebook_id: Optional[str] = None) -> dict[str, Any]:
         weak_topics.sort(key=lambda x: x["accuracy"])
 
         return {"history": history, "weak_topics": weak_topics}
+
+
+def create_agy_job(job_type: str, payload: dict[str, Any], attempt_id: Optional[int] = None) -> dict[str, Any]:
+    now = utc_now()
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO agy_jobs (job_type, status, payload_json, attempt_id, created_at)
+            VALUES (?, 'pending', ?, ?, ?)
+            """,
+            (job_type, json.dumps(payload), attempt_id, now),
+        )
+        conn.commit()
+        return get_agy_job(int(cur.lastrowid)) or {}
+
+
+def get_agy_job(job_id: int) -> Optional[dict[str, Any]]:
+    with get_conn() as conn:
+        r = conn.execute("SELECT * FROM agy_jobs WHERE id = ?", (job_id,)).fetchone()
+        if not r:
+            return None
+        return {
+            "id": r["id"],
+            "job_type": r["job_type"],
+            "status": r["status"],
+            "payload": json.loads(r["payload_json"]),
+            "result": json.loads(r["result_json"]) if r["result_json"] else None,
+            "attempt_id": r["attempt_id"],
+            "created_at": r["created_at"],
+            "completed_at": r["completed_at"],
+        }
+
+
+def list_pending_agy_jobs() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM agy_jobs WHERE status = 'pending' ORDER BY id ASC").fetchall()
+        return [
+            {
+                "id": r["id"],
+                "job_type": r["job_type"],
+                "status": r["status"],
+                "payload": json.loads(r["payload_json"]),
+                "attempt_id": r["attempt_id"],
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
+
+
+def complete_agy_job(job_id: int, result: dict[str, Any], attempt_id: Optional[int] = None) -> Optional[dict[str, Any]]:
+    now = utc_now()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE agy_jobs
+            SET status = 'done', result_json = ?, attempt_id = COALESCE(?, attempt_id), completed_at = ?
+            WHERE id = ?
+            """,
+            (json.dumps(result), attempt_id, now, job_id),
+        )
+        conn.commit()
+    return get_agy_job(job_id)
+
