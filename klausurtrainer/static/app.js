@@ -26,7 +26,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 async function apiFetch(url, options = {}) {
-  const res = await fetch(url, options);
+  const relUrl = url.startsWith("/") ? url.slice(1) : url;
+  const res = await fetch(relUrl, options);
   if (!res.ok) {
     let msg = `Fehler ${res.status}`;
     try {
