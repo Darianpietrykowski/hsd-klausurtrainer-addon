@@ -1,0 +1,1051 @@
+:root {
+  --hsd-red: #d93025;
+  --moodle-blue: #0073a5;
+  --moodle-blue-hover: #005b84;
+  --moodle-teal-bg: #e7f3f5;
+  --moodle-border: #dee2e6;
+  --moodle-gray-btn: #ced4da;
+  --bg-page: #f4f6f9;
+  --text-main: #1d2125;
+  --text-muted: #5c6670;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.print-only {
+  display: none;
+}
+
+/* Topbar */
+.topbar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--moodle-border);
+  padding: 0 20px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.hsd-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.hsd-mark {
+  background: var(--hsd-red);
+  color: #fff;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+.hsd-title {
+  color: var(--text-main);
+}
+
+.topnav {
+  display: flex;
+  gap: 6px;
+}
+
+.nav-link {
+  background: transparent;
+  border: none;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.nav-link.active {
+  color: var(--moodle-blue);
+  border-bottom-color: var(--moodle-blue);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge-pill {
+  background: #e6f4ea;
+  color: #137333;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.badge-pill.warn {
+  background: #fef7e0;
+  color: #b06000;
+}
+
+/* Containers & Cards */
+.container {
+  max-width: 1240px;
+  margin: 20px auto;
+  padding: 0 16px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.95fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.card {
+  background: #ffffff;
+  border: 1px solid var(--moodle-border);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.card-header h1 {
+  margin: 0 0 4px 0;
+  font-size: 22px;
+}
+
+.card h2 {
+  margin: 0 0 14px 0;
+  font-size: 17px;
+}
+
+.subtitle {
+  margin: 0 0 16px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Form Controls */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.field-label {
+  display: block;
+  font-weight: 600;
+  font-size: 13.5px;
+  margin-bottom: 6px;
+}
+
+.input-ctrl {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #bdc4cc;
+  border-radius: 5px;
+  font-size: 14px;
+  background: #fff;
+}
+
+.row-gap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr 1fr;
+  gap: 12px;
+}
+
+.presets-bar {
+  background: #f8fafc;
+  border: 1px solid var(--moodle-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.preset-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preset-row select {
+  flex: 1;
+  min-width: 160px;
+}
+
+.sources-box {
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid var(--moodle-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #fafbfc;
+}
+
+.source-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid #bdc4cc;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.seg-btn {
+  flex: 1;
+  border: none;
+  background: #fff;
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.seg-btn.active {
+  background: var(--moodle-blue);
+  color: #fff;
+}
+
+.chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.upload-box {
+  border: 1px dashed #b6c2cf;
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #fafcff;
+  font-size: 13px;
+}
+
+.upload-box input[type="file"] {
+  width: 100%;
+  font-size: 12.5px;
+}
+
+.doc-list {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.action-bar {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+/* Buttons */
+.btn-moodle-primary {
+  background: var(--moodle-blue);
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-moodle-primary:hover {
+  background: var(--moodle-blue-hover);
+}
+
+.btn-lg {
+  padding: 12px 22px;
+  font-size: 15px;
+}
+
+.btn-moodle-gray {
+  background: #e9ecef;
+  color: #212529;
+  border: 1px solid #ced4da;
+  border-radius: 5px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-booster {
+  background: #fff4e5;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+  border-radius: 5px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-secondary-sm,
+.btn-outline-sm,
+.btn-danger-sm {
+  border-radius: 4px;
+  padding: 6px 11px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid #ced4da;
+  background: #fff;
+  color: var(--text-main);
+}
+
+.btn-danger-sm {
+  color: var(--hsd-red);
+  border-color: #f5c2c7;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--moodle-blue);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+}
+
+/* Stats */
+.chart-wrap {
+  height: 210px;
+  position: relative;
+}
+
+.history-list,
+.weak-list {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--moodle-border);
+  border-radius: 6px;
+  font-size: 13px;
+  background: #fafbfc;
+}
+
+.stat-row.clickable {
+  cursor: pointer;
+}
+
+.stat-row.clickable:hover {
+  border-color: var(--moodle-blue);
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* =========================================================
+   HSD MOODLE EXAM SHELL
+   ========================================================= */
+.moodle-shell {
+  max-width: 1320px;
+  margin: 16px auto;
+  padding: 0 16px;
+}
+
+.moodle-header-bar {
+  background: #ffffff;
+  border: 1px solid var(--moodle-border);
+  border-radius: 8px;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.breadcrumb {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.exam-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.exam-title-row h1 {
+  margin: 2px 0 0 0;
+  font-size: 20px;
+}
+
+.moodle-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.timer-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timer-box {
+  border: 1.5px solid var(--hsd-red);
+  color: var(--text-main);
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 13.5px;
+  background: #fff;
+}
+
+.moodle-workspace {
+  display: grid;
+  grid-template-columns: 1fr 245px;
+  gap: 16px;
+  align-items: start;
+}
+
+.moodle-workspace.with-formula {
+  grid-template-columns: 1fr 235px 380px;
+}
+
+.moodle-main {
+  background: #ffffff;
+  border: 1px solid var(--moodle-border);
+  border-radius: 8px;
+  padding: 18px;
+}
+
+.moodle-question-row {
+  display: grid;
+  grid-template-columns: 165px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+/* Left .info card */
+.q-info-card {
+  background: #f8f9fa;
+  border: 1px solid var(--moodle-border);
+  border-radius: 4px;
+  padding: 12px;
+  font-size: 13px;
+}
+
+.q-num {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.q-status,
+.q-points {
+  margin-bottom: 8px;
+  color: #3a4047;
+}
+
+.flag-btn {
+  background: none;
+  border: none;
+  color: var(--moodle-blue);
+  cursor: pointer;
+  font-size: 12.5px;
+  padding: 0;
+  text-align: left;
+}
+
+.flag-btn.flagged {
+  color: var(--hsd-red);
+  font-weight: 700;
+}
+
+/* Pale teal-blue .formulation box */
+.q-formulation {
+  background: var(--moodle-teal-bg);
+  border-radius: 4px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+
+.q-meta-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0b516d;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 8px;
+}
+
+.q-prompt {
+  font-size: 15.5px;
+  margin-bottom: 16px;
+}
+
+.q-widget {
+  margin-top: 10px;
+}
+
+/* Calculated input + unit dropdown */
+.calc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.calc-input {
+  width: 170px;
+  padding: 8px 10px;
+  border: 1px solid #8f959e;
+  border-radius: 4px;
+  font-size: 15px;
+  background: #fff;
+}
+
+.calc-unit {
+  padding: 8px 10px;
+  border: 1px solid #8f959e;
+  border-radius: 4px;
+  font-size: 15px;
+  background: #fff;
+}
+
+/* Multichoice a-h */
+.mc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mc-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid #c9dce0;
+  border-radius: 5px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+
+.mc-option input {
+  margin-top: 4px;
+  transform: scale(1.15);
+}
+
+/* Ordering cards */
+.order-container {
+  border: 1.5px dashed #8faab0;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.order-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: grab;
+}
+
+.order-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.drag-grip {
+  color: #7c8591;
+  font-weight: bold;
+  user-select: none;
+}
+
+.order-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.order-btns button {
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8f9fa;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Bode ddmarker canvas */
+.bode-wrap {
+  background: #ffffff;
+  border: 1px solid #c2d4d8;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.bode-canvas {
+  width: 100%;
+  max-width: 660px;
+  height: auto;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.bode-chip-bar {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.marker-chip {
+  background: #ffffff;
+  border: 1.5px solid var(--hsd-red);
+  color: var(--hsd-red);
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 4px;
+}
+
+/* Written + photo */
+.written-textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 10px;
+  border: 1px solid #8f959e;
+  border-radius: 5px;
+  font-size: 14.5px;
+  font-family: inherit;
+  background: #fff;
+}
+
+.photo-upload-row {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.photo-preview {
+  margin-top: 10px;
+  max-width: 320px;
+  max-height: 220px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+}
+
+/* Hints & Scratchpad */
+.hints-box {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #c5dce0;
+}
+
+.hint-text {
+  margin-top: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 8px 12px;
+  border-radius: 5px;
+  font-size: 13.5px;
+}
+
+.scratchpad-box {
+  margin-bottom: 14px;
+}
+
+.scratchpad-toggle {
+  background: #f8f9fa;
+  border: 1px solid var(--moodle-border);
+  border-radius: 5px;
+  padding: 7px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+
+.scratchpad-textarea {
+  width: 100%;
+  min-height: 90px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--moodle-border);
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 13.5px;
+}
+
+.moodle-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+
+/* Right Test-Navigation Card */
+.test-nav-card {
+  background: #ffffff;
+  border: 1px solid var(--moodle-border);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.test-nav-title {
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.qn-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.qn-tile {
+  width: 36px;
+  height: 44px;
+  border: 1px solid #adb5bd;
+  border-radius: 3px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 0 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+}
+
+.qn-tile.current {
+  border: 2px solid #000;
+}
+
+.qn-tile .qn-bar {
+  width: 100%;
+  height: 12px;
+  background: #e9ecef;
+}
+
+.qn-tile.answered .qn-bar {
+  background: #6c757d;
+}
+
+.qn-tile.flagged::after {
+  content: "⚑";
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 9px;
+  color: var(--hsd-red);
+}
+
+.finish-link {
+  display: block;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+/* Split-screen Formula Drawer */
+.formula-drawer {
+  background: #ffffff;
+  border: 1px solid var(--moodle-border);
+  border-radius: 8px;
+  height: 76vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: sticky;
+  top: 72px;
+}
+
+.formula-drawer-header {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--moodle-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f8fafc;
+}
+
+.formula-drawer-body {
+  flex: 1;
+  overflow: auto;
+  padding: 10px;
+  font-size: 13px;
+}
+
+.formula-drawer-body iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/* Result View */
+.result-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.grade-badge-box {
+  background: #f0f7ff;
+  border: 2px solid var(--moodle-blue);
+  border-radius: 8px;
+  padding: 12px 20px;
+  text-align: center;
+  min-width: 170px;
+}
+
+.grade-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--moodle-blue);
+}
+
+.grade-value {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.grade-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.result-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.res-questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.res-q-card {
+  background: #fff;
+  border: 1px solid var(--moodle-border);
+  border-left: 5px solid #94a3b8;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.res-q-card.ok {
+  border-left-color: #16a34a;
+}
+
+.res-q-card.partial {
+  border-left-color: #d97706;
+}
+
+.res-q-card.wrong {
+  border-left-color: var(--hsd-red);
+}
+
+.tutor-box {
+  margin-top: 12px;
+  border-top: 1px solid var(--moodle-border);
+  padding-top: 10px;
+}
+
+.tutor-messages {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tutor-msg {
+  padding: 8px 11px;
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+
+.tutor-msg.user {
+  background: #e0f2fe;
+  align-self: flex-end;
+}
+
+.tutor-msg.assistant {
+  background: #f8fafc;
+  border: 1px solid var(--moodle-border);
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  padding: 16px;
+}
+
+.modal-card {
+  background: #fff;
+  border-radius: 8px;
+  max-width: 520px;
+  width: 100%;
+  padding: 18px;
+}
+
+.modal-header,
+.modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.info-banner {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 13.5px;
+}
+
+.lan-code {
+  display: inline-block;
+  margin: 6px 0;
+  padding: 4px 8px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Responsive (Android / Mobile) */
+@media (max-width: 960px) {
+  .dashboard-grid,
+  .moodle-workspace,
+  .moodle-workspace.with-formula {
+    grid-template-columns: 1fr;
+  }
+  .moodle-question-row {
+    grid-template-columns: 1fr;
+  }
+  .form-row-2,
+  .form-row-3 {
+    grid-template-columns: 1fr;
+  }
+  .topbar {
+    height: auto;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* Print CSS for separate Klausurbogen / Musterlösung PDF */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+    padding: 16px;
+    background: #fff;
+    color: #000;
+  }
+  .print-q {
+    border-bottom: 1px solid #ccc;
+    padding: 12px 0;
+    page-break-inside: avoid;
+  }
+}
