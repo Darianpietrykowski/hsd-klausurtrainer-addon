@@ -1,0 +1,22 @@
+name: "HSD Klausurtrainer"
+version: "1.0.0"
+slug: "klausurtrainer"
+description: "HSD-Moodle Klausurtrainer mit NotebookLM-Anbindung & Android PWA"
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8765
+panel_icon: mdi:school
+panel_title: Klausurtrainer
+ports:
+  8765/tcp: 8765
+options:
+  gemini_api_key: ""
+  gcloud_project: "project-df2fe948-df46-4ab2-b7d"
+schema:
+  gemini_api_key: str?
+  gcloud_project: str
