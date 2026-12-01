@@ -15,14 +15,15 @@ let state = {
   timerHidden: false,
   gradeChart: null,
   tutorHistories: {},
+  autoSaveTimer: null,
 };
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  await Promise.all([loadInfo(), loadNotebooks(), loadPresets(), loadStats()]);
+  await Promise.all([loadInfo(), loadNotebooks(), loadPresets(), loadStats(), loadOpenAttempts()]);
 });
 
 async function apiFetch(url, options = {}) {
@@ -328,24 +329,83 @@ function renderWeakTopics(topics) {
     .join("");
 }
 
-/* Navigation */
+/* Navigation & Open Attempts (Fortführen) */
+async function loadOpenAttempts() {
+  const card = document.getElementById("open-attempts-card");
+  const list = document.getElementById("open-attempts-list");
+  try {
+    const data = await apiFetch("/api/exams/open");
+    const items = data.attempts || [];
+    if (!items.length) {
+      card.classList.add("hidden");
+      return;
+    }
+    card.classList.remove("hidden");
+    list.innerHTML = items
+      .map((a) => {
+        const pct = a.total_questions ? Math.round((a.answered_questions / a.total_questions) * 100) : 0;
+        const minsDone = Math.floor((a.elapsed_sec || 0) / 60);
+        const fmtLabel = a.exam_format === "written" ? "Klassisch Schriftlich" : "E-Klausur";
+        return `
+        <div class="resume-item">
+          <div class="resume-meta">
+            <span>${a.notebook_name} · ${fmtLabel}</span>
+            <span>${minsDone} Min. aktiv</span>
+          </div>
+          <div class="resume-title">${a.title}</div>
+          <div>
+            <div class="muted" style="font-size:12px;margin-bottom:4px;">${a.answered_questions} / ${a.total_questions} Aufgaben beantwortet (${a.max_score} Pkt.)</div>
+            <div class="resume-progress-bar"><div class="resume-progress-fill" style="width:${pct}%"></div></div>
+          </div>
+          <div class="resume-actions">
+            <button class="btn-moodle-primary" style="padding:7px 14px;font-size:13px;" onclick="resumeAttempt(${a.id})">▶ Fortführen</button>
+            <button class="btn-danger-sm" onclick="deleteOpenAttempt(${a.id})" title="Verwerfen">✕</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+  } catch {
+    card.classList.add("hidden");
+  }
+}
+
+async function resumeAttempt(attemptId) {
+  try {
+    const data = await apiFetch(`/api/exams/${attemptId}`);
+    loadAttemptIntoExam(data.attempt);
+  } catch (err) {
+    alert("Klausur konnte nicht geladen werden: " + err.message);
+  }
+}
+
+async function deleteOpenAttempt(attemptId) {
+  if (!confirm("Laufende Klausur wirklich verwerfen?")) return;
+  await apiFetch(`/api/exams/${attemptId}`, { method: "DELETE" });
+  await loadOpenAttempts();
+}
+
 function setActiveView(viewId) {
-  ["view-dashboard", "view-exam", "view-result"].forEach((id) => {
+  ["view-dashboard", "view-exam", "view-written-exam", "view-result"].forEach((id) => {
     document.getElementById(id).classList.toggle("hidden", id !== viewId);
   });
   document.getElementById("nav-dashboard").classList.toggle("active", viewId === "view-dashboard");
-  document.getElementById("nav-exam").classList.toggle("active", viewId === "view-exam");
+  document.getElementById("nav-exam").classList.toggle("active", viewId === "view-exam" || viewId === "view-written-exam");
   document.getElementById("nav-result").classList.toggle("active", viewId === "view-result");
 }
 
 function showDashboard() {
+  if (state.currentAttempt && !state.currentAttempt.completed_at) {
+    autoSave();
+  }
   stopTimer();
   setActiveView("view-dashboard");
   loadStats(document.getElementById("notebook-select").value);
+  loadOpenAttempts();
 }
 
-function showExamView() {
-  setActiveView("view-exam");
+function showActiveExamView() {
+  if (!state.currentAttempt) return showDashboard();
+  setActiveView(state.currentAttempt.exam_format === "written" ? "view-written-exam" : "view-exam");
 }
 
 function showResultView() {
@@ -399,32 +459,43 @@ function loadAttemptIntoExam(att) {
   state.elapsedSec = att.elapsed_sec || 0;
 
   document.getElementById("nav-exam").classList.remove("hidden");
-  document.getElementById("exam-breadcrumb").textContent = `HSD / ${att.notebook_name} / ${att.exam_format === "written" ? "Schriftlich" : "E-Klausur"}`;
-  document.getElementById("exam-title").textContent = att.title;
   const genSrc =
     att.exam?.generator_source === "agy_model"
       ? "AGY (Hydrogen/Neon)"
       : att.exam?.generator_source === "gemini"
       ? "KI-generiert"
       : "Parametrischer HSD-Pool";
-  document.getElementById("exam-source-badge").textContent = genSrc;
 
   populateFormulaDrawer();
-  showExamView();
-  startTimer();
-  renderCurrentQuestion();
-  renderTestNav();
+
+  if (att.exam_format === "written") {
+    document.getElementById("written-source-badge").textContent = genSrc;
+    setActiveView("view-written-exam");
+    startTimer();
+    renderWrittenPaperView(att);
+  } else {
+    document.getElementById("exam-breadcrumb").textContent = `HSD / ${att.notebook_name} / E-Klausur`;
+    document.getElementById("exam-title").textContent = att.title;
+    document.getElementById("exam-source-badge").textContent = genSrc;
+    setActiveView("view-exam");
+    startTimer();
+    renderCurrentQuestion();
+    renderTestNav();
+  }
 }
 
 function startTimer() {
   stopTimer();
   const dur = state.currentAttempt?.duration_sec || 0;
   const wrap = document.getElementById("timer-wrap");
+  const wWrap = document.getElementById("written-timer-wrap");
   if (!dur) {
     wrap.classList.add("hidden");
+    if (wWrap) wWrap.classList.add("hidden");
     return;
   }
   wrap.classList.remove("hidden");
+  if (wWrap) wWrap.classList.remove("hidden");
   updateTimerDisplay();
   state.timerInterval = setInterval(() => {
     state.elapsedSec += 1;
@@ -451,7 +522,11 @@ function updateTimerDisplay() {
   const h = Math.floor(rem / 3600);
   const m = Math.floor((rem % 3600) / 60);
   const s = rem % 60;
-  document.getElementById("timer-display").textContent = `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  const text = `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  const el = document.getElementById("timer-display");
+  if (el) el.textContent = text;
+  const wEl = document.getElementById("written-timer-display");
+  if (wEl) wEl.textContent = text;
 }
 
 function toggleTimerVisibility() {
@@ -553,6 +628,17 @@ function renderCurrentQuestion() {
   promptEl.innerHTML = formatMdLite(q.prompt_md);
   renderMath(promptEl);
 
+  // Diagram / Figure
+  const diagBox = document.getElementById("q-diagram-box");
+  const diagHtml = getDiagramHtml(q);
+  if (diagHtml) {
+    diagBox.innerHTML = diagHtml;
+    diagBox.classList.remove("hidden");
+  } else {
+    diagBox.innerHTML = "";
+    diagBox.classList.add("hidden");
+  }
+
   // Hints
   const hintsBox = document.getElementById("q-hints-box");
   const isTraining = state.currentAttempt.mode === "training";
@@ -635,7 +721,7 @@ function renderQuestionWidget(q) {
     initBodeCanvas(q);
   } else {
     const txt = ans?.text ?? "";
-    const imgUrl = ans?.image_url ?? "";
+    const imgUrl = (ans?.image_url ?? "").replace(/^\//, "");
     box.innerHTML = `
       <textarea id="written-inp" class="written-textarea" placeholder="Schreibe hier deinen Rechenweg / deine Antwort – oder fotografiere deine Rechnung..." oninput="onWrittenChange('${q.id}')">${txt}</textarea>
       <div class="photo-upload-row">
@@ -655,12 +741,14 @@ function onCalcChange(qid) {
   const unit = unitEl ? unitEl.value : "";
   state.answers[qid] = { value: val, unit };
   renderTestNav();
+  scheduleAutoSave();
 }
 
 function onMcChange(qid) {
   const checked = Array.from(document.querySelectorAll("#q-widget input[type=checkbox]:checked")).map((c) => c.value);
   state.answers[qid] = checked;
   renderTestNav();
+  scheduleAutoSave();
 }
 
 let dragSrcIdx = null;
@@ -688,18 +776,23 @@ function moveOrderItem(qid, idx, delta) {
   renderTestNav();
 }
 
-function onWrittenChange(qid) {
+function onWrittenChange(qid, inputId = "written-inp") {
   const prev = typeof state.answers[qid] === "object" ? state.answers[qid] : {};
-  state.answers[qid] = { ...prev, text: document.getElementById("written-inp").value };
+  const el = document.getElementById(inputId);
+  if (el) {
+    state.answers[qid] = { ...prev, text: el.value };
+  }
   renderTestNav();
+  scheduleAutoSave();
 }
 
-async function uploadHandwriting(qid, input) {
+async function uploadHandwriting(qid, input, statusId = "hw-status") {
   const file = input.files?.[0];
   if (!file || !state.currentAttempt) return;
   const fd = new FormData();
   fd.append("file", file);
-  document.getElementById("hw-status").textContent = "Wird hochgeladen...";
+  const stEl = document.getElementById(statusId);
+  if (stEl) stEl.textContent = "Wird hochgeladen...";
   try {
     const res = await apiFetch(`/api/exams/${state.currentAttempt.id}/upload-handwriting/${qid}`, {
       method: "POST",
@@ -707,16 +800,20 @@ async function uploadHandwriting(qid, input) {
     });
     const prev = typeof state.answers[qid] === "object" ? state.answers[qid] : {};
     state.answers[qid] = { ...prev, image_url: res.image_url };
-    renderQuestionWidget(state.currentAttempt.exam.questions[state.currentQIdx]);
-    renderTestNav();
+    if (state.currentAttempt.exam_format === "written") {
+      renderWrittenPaperView(state.currentAttempt);
+    } else {
+      renderQuestionWidget(state.currentAttempt.exam.questions[state.currentQIdx]);
+      renderTestNav();
+    }
   } catch (err) {
     alert("Foto-Upload fehlgeschlagen: " + err.message);
   }
 }
 
 /* Interactive Bode Plot Canvas (ddmarker) */
-function initBodeCanvas(q) {
-  const canvas = document.getElementById("bode-canvas");
+function initBodeCanvas(q, canvasId = "bode-canvas", readoutId = "bode-readout") {
+  const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const fMin = q.config?.f_min || 1.0;
@@ -828,9 +925,11 @@ function initBodeCanvas(q) {
     const x = (clientX - rect.left) * scaleX;
     const f = xToF(x);
     state.answers[q.id] = { f };
-    document.getElementById("bode-readout").textContent = `${f.toFixed(1)} Hz`;
+    const ro = document.getElementById(readoutId);
+    if (ro) ro.textContent = `${f.toFixed(1)} Hz`;
     draw();
     renderTestNav();
+    scheduleAutoSave();
   }
 
   let dragging = false;
@@ -844,6 +943,11 @@ function initBodeCanvas(q) {
   window.addEventListener("pointerup", () => (dragging = false));
 
   draw();
+}
+
+function scheduleAutoSave() {
+  if (state.autoSaveTimer) clearTimeout(state.autoSaveTimer);
+  state.autoSaveTimer = setTimeout(() => autoSave(), 1200);
 }
 
 async function autoSave() {
@@ -1000,8 +1104,175 @@ function renderTutorMsgs(qid, hist) {
   box.scrollTop = box.scrollHeight;
 }
 
+/* =========================================================
+   DIAGRAMS & CLASSICAL DIN-A4 WRITTEN EXAM VIEW
+   ========================================================= */
+function getDiagramHtml(q) {
+  if (q.diagram_svg) {
+    return `${q.diagram_svg}${q.diagram_caption ? `<div class="diagram-caption">${q.diagram_caption}</div>` : ""}`;
+  }
+  const txt = `${q.title || ""} ${q.prompt_md || ""} ${q.topic || ""}`.toLowerCase();
+  if (txt.includes("regelkreis") || txt.includes("führungsübertragungsfunktion") || txt.includes("pol-nullstellen")) {
+    return `<svg viewBox="0 0 560 145" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">
+      <defs><marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/></marker></defs>
+      <line x1="20" y1="50" x2="105" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
+      <text x="28" y="42" font-size="13" fill="#0f172a">w(t)</text>
+      <circle cx="125" cy="50" r="14" fill="#fff" stroke="#0f172a" stroke-width="2"/>
+      <text x="103" y="44" font-size="12">+</text><text x="131" y="75" font-size="14" fill="#e11d48" font-weight="bold">−</text>
+      <line x1="139" y1="50" x2="205" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
+      <rect x="210" y="30" width="95" height="40" rx="4" fill="#eaf5f8" stroke="#0284c7" stroke-width="2"/>
+      <text x="257" y="55" text-anchor="middle" font-size="13" font-weight="bold">G_R(s)</text>
+      <line x1="305" y1="50" x2="360" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
+      <rect x="365" y="30" width="100" height="40" rx="4" fill="#eaf5f8" stroke="#0284c7" stroke-width="2"/>
+      <text x="415" y="55" text-anchor="middle" font-size="13" font-weight="bold">G_S(s)</text>
+      <line x1="465" y1="50" x2="540" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
+      <text x="505" y="42" font-size="13" fill="#0f172a">y(t)</text>
+      <polyline points="495,50 495,115 125,115 125,68" fill="none" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
+    </svg><div class="diagram-caption">Abb.: Blockschaltbild des geschlossenen Standardregelkreises</div>`;
+  }
+  if (txt.includes("bode") && q.type !== "ddmarker") {
+    return `<svg viewBox="0 0 520 175" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">
+      <rect x="45" y="15" width="445" height="65" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+      <rect x="45" y="95" width="445" height="60" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+      <line x1="156" y1="15" x2="156" y2="155" stroke="#e2e8f0"/><line x1="267" y1="15" x2="267" y2="155" stroke="#e2e8f0"/><line x1="378" y1="15" x2="378" y2="155" stroke="#e2e8f0"/>
+      <polyline points="45,25 180,25 320,55 485,78" fill="none" stroke="#0284c7" stroke-width="2.2"/>
+      <path d="M 45 103 Q 190 105, 267 125 T 485 148" fill="none" stroke="#0f766e" stroke-width="2.2"/>
+      <text x="52" y="29" font-size="11" fill="#334155">|G(jω)| [dB]</text>
+      <text x="52" y="109" font-size="11" fill="#334155">φ(ω) [°]</text>
+      <text x="455" y="170" font-size="11" fill="#334155">ω (log)</text>
+    </svg><div class="diagram-caption">Abb.: Vorlage Bode-Diagramm (Amplituden- und Phasengang)</div>`;
+  }
+  if (txt.includes("hurwitz") || txt.includes("pol") || txt.includes("stabil")) {
+    return `<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">
+      <rect x="20" y="12" width="140" height="126" fill="#ecfdf5"/>
+      <rect x="160" y="12" width="140" height="126" fill="#fef2f2"/>
+      <line x1="20" y1="75" x2="300" y2="75" stroke="#0f172a" stroke-width="1.5"/>
+      <line x1="160" y1="12" x2="160" y2="138" stroke="#0f172a" stroke-width="1.5"/>
+      <text x="90" y="30" text-anchor="middle" font-size="11" fill="#166534" font-weight="bold">Stabil (Re(s) &lt; 0)</text>
+      <text x="230" y="30" text-anchor="middle" font-size="11" fill="#991b1b" font-weight="bold">Instabil (Re(s) &gt; 0)</text>
+      <text x="285" y="69" font-size="11">Re{s}</text><text x="166" y="22" font-size="11">Im{s}</text>
+    </svg><div class="diagram-caption">Abb.: Polverteilung in der komplexen s-Ebene</div>`;
+  }
+  return "";
+}
+
+function renderWrittenPaperView(att) {
+  const sheet = document.getElementById("written-paper-sheet");
+  const qs = att.exam?.questions || [];
+  const durMin = att.duration_sec ? Math.round(att.duration_sec / 60) : "∞";
+
+  const ptsHeaders = qs.map((_, i) => `<th>Aufg. ${i + 1}</th>`).join("") + `<th>Summe</th>`;
+  const ptsMax = qs.map((q) => `<td>${q.points} P.</td>`).join("") + `<td><strong>${att.max_score} P.</strong></td>`;
+
+  sheet.innerHTML = `
+    <div class="paper-header">
+      <div class="paper-uni">
+        <span>Hochschule Düsseldorf (HSD) · Fachbereich Maschinenbau &amp; Verfahrenstechnik</span>
+        <span>${att.notebook_name}</span>
+      </div>
+      <h1 class="paper-title">${att.title}</h1>
+      <div class="paper-meta-grid">
+        <div><strong>Bearbeitungszeit:</strong> ${durMin} Min.</div>
+        <div><strong>Hilfsmittel:</strong> Formelsammlung, TR</div>
+        <div><strong>Gesamtpunkte:</strong> ${att.max_score} Punkte</div>
+      </div>
+      <table class="paper-points-table">
+        <thead><tr>${ptsHeaders}</tr></thead>
+        <tbody><tr>${ptsMax}</tr></tbody>
+      </table>
+    </div>
+    ${qs
+      .map((q, idx) => {
+        const ans = state.answers[q.id];
+        const diag = getDiagramHtml(q);
+        const hintHtml =
+          att.mode === "training"
+            ? `<div class="hints-box" style="margin-top:8px;">
+                 <button type="button" class="btn-secondary-sm" onclick="document.getElementById('wh1-${q.id}').classList.toggle('hidden')">💡 Tipp 1</button>
+                 <button type="button" class="btn-secondary-sm" onclick="document.getElementById('wh2-${q.id}').classList.toggle('hidden')">🧩 Ansatz</button>
+                 <div id="wh1-${q.id}" class="hint-text hidden">${formatMdLite(q.hint_1)}</div>
+                 <div id="wh2-${q.id}" class="hint-text hidden">${formatMdLite(q.hint_2)}</div>
+               </div>`
+            : "";
+
+        let inputHtml = "";
+        if (q.type === "ddmarker") {
+          const fVal = ans?.f ? `${Number(ans.f).toFixed(1)} Hz` : "Noch nicht markiert";
+          inputHtml = `
+            <div class="bode-wrap" style="margin-top:10px;">
+              <canvas id="wbode-${q.id}" width="640" height="310" class="bode-canvas"></canvas>
+              <div class="bode-chip-bar">
+                <span class="marker-chip">⌖ Grenzfrequenz</span>
+                <span class="muted">Klicken/Ziehen: <strong id="wbode-ro-${q.id}">${fVal}</strong></span>
+              </div>
+            </div>`;
+        } else if (q.type === "calculated") {
+          const val = ans?.value ?? "";
+          const unit = ans?.unit ?? "";
+          const units = q.config?.units || [];
+          inputHtml = `
+            <div class="calc-row">
+              <label><strong>Ergebnis:</strong></label>
+              <input id="wcalc-${q.id}" type="text" inputmode="decimal" class="calc-input" value="${String(val).replace(/"/g, "&quot;")}"
+                oninput="state.answers['${q.id}']={value:this.value,unit:document.getElementById('wunit-${q.id}')?.value||''};scheduleAutoSave();" placeholder="Zahlenwert" />
+              ${
+                units.length
+                  ? `<select id="wunit-${q.id}" class="calc-unit" onchange="state.answers['${q.id}']={value:document.getElementById('wcalc-${q.id}').value,unit:this.value};scheduleAutoSave();">
+                      <option value="">Einheit...</option>
+                      ${units.map((u) => `<option value="${u.label}" ${unit === u.label ? "selected" : ""}>${u.label}</option>`).join("")}
+                    </select>`
+                  : `<span class="muted">${q.config?.expected_unit || ""}</span>`
+              }
+            </div>`;
+        } else {
+          const txt = ans?.text ?? "";
+          const imgUrl = (ans?.image_url ?? "").replace(/^\//, "");
+          inputHtml = `
+            <textarea id="winp-${q.id}" class="written-textarea" placeholder="Lösung / Rechenweg hier eintragen oder Handschrift-Foto hochladen..."
+              oninput="onWrittenChange('${q.id}', 'winp-${q.id}')">${txt}</textarea>
+            <div class="photo-upload-row">
+              <label class="btn-secondary-sm" style="cursor:pointer;">
+                📷 Handschrift-Foto aufnehmen / hochladen
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="uploadHandwriting('${q.id}', this, 'whw-${q.id}')" />
+              </label>
+              <span class="muted" id="whw-${q.id}">${imgUrl ? "Foto gespeichert ✓" : "Optional (für AGY-Korrektur)"}</span>
+            </div>
+            ${imgUrl ? `<img src="${imgUrl}" class="photo-preview" alt="Handschrift" />` : ""}`;
+        }
+
+        return `
+        <section class="paper-question">
+          <div class="paper-q-head">
+            <div class="paper-q-title">Aufgabe ${idx + 1}: ${q.title}</div>
+            <div class="paper-q-pts">${q.points} Punkte</div>
+          </div>
+          <div class="paper-q-body">${formatMdLite(q.prompt_md)}</div>
+          ${diag ? `<div class="paper-diagram">${diag}</div>` : ""}
+          ${hintHtml}
+          ${q.type === "ddmarker" ? inputHtml : `<div class="paper-work-space"></div>
+          <details class="paper-answer-drawer no-print" ${ans ? "open" : ""}>
+            <summary>✍️ Lösung / Foto für Korrektur einreichen (${q.id.toUpperCase()})</summary>
+            <div class="paper-answer-inner">${inputHtml}</div>
+          </details>`}
+        </section>`;
+      })
+      .join("")}
+  `;
+
+  renderMath(sheet);
+  qs.forEach((q) => {
+    if (q.type === "ddmarker") {
+      initBodeCanvas(q, `wbode-${q.id}`, `wbode-ro-${q.id}`);
+    }
+  });
+}
+
 /* Formula Drawer */
-function toggleFormulaDrawer() {
+function toggleFormulaDrawer(kind = "moodle") {
+  if (kind === "written") {
+    document.getElementById("written-formula-drawer").classList.toggle("hidden");
+    return;
+  }
   const drawer = document.getElementById("formula-drawer");
   const ws = document.getElementById("moodle-workspace");
   const isHidden = drawer.classList.contains("hidden");
@@ -1010,21 +1281,25 @@ function toggleFormulaDrawer() {
 }
 
 function populateFormulaDrawer() {
-  const body = document.getElementById("formula-drawer-body");
   const pdf = state.documents.find((d) => d.doc_type === "formula_sheet");
-  if (pdf) {
-    body.innerHTML = `<iframe src="${pdf.url}"></iframe>`;
-  } else {
-    body.innerHTML = `
-      <h4>Kurzformeln (Regelungstechnik &amp; Messtechnik)</h4>
+  const pdfUrl = (pdf?.url || "").replace(/^\//, "");
+  const html = pdf
+    ? `<iframe src="${pdfUrl}"></iframe>`
+    : `<h4>Kurzformeln (Regelungstechnik &amp; Messtechnik)</h4>
       <p><strong>PT1-Glied:</strong> $G(s) = \\frac{K_P}{T_1 s + 1}$, Grenzfrequenz $\\omega_g = \\frac{1}{T_1}$, $f_g = \\frac{1}{2\\pi T_1}$</p>
       <p><strong>Standardregelkreis:</strong> $G_w(s) = \\frac{G_0(s)}{1 + G_0(s)}$</p>
       <p><strong>Spannungsteiler-Empfindlichkeit:</strong> $E = \\frac{\\partial u_s}{\\partial R_s} = U_0 \\frac{R_v}{(R_v + R_s)^2}$</p>
       <p><strong>DMS-Viertelbrücke:</strong> $\\frac{U_d}{U_0} \\approx \\frac{1}{4} k \\cdot \\varepsilon$</p>
       <p><strong>4..20 mA Stromschleife:</strong> $I = 4\\,\\text{mA} + 16\\,\\text{mA} \\cdot \\frac{x}{x_{\\max}}$</p>
       <p class="muted">Tipp: Im Konfigurator kannst du deine eigene Formelsammlung als PDF hochladen.</p>`;
-    renderMath(body);
-  }
+
+  ["formula-drawer-body", "written-formula-drawer-body"].forEach((id) => {
+    const body = document.getElementById(id);
+    if (body) {
+      body.innerHTML = html;
+      if (!pdf) renderMath(body);
+    }
+  });
 }
 
 /* PDF Export (separate Klausurbogen vs Musterlösung) */
