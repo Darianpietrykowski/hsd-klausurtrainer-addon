@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0073a5" />
+  <title>HSD Klausurtrainer | NotebookLM Edition</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Top Moodle-style Navbar -->
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <div class="hsd-logo" onclick="showDashboard()">
+        <span class="hsd-mark">HSD</span>
+        <span class="hsd-title">Klausurtrainer</span>
+      </div>
+      <nav class="topnav">
+        <button class="nav-link active" id="nav-dashboard" onclick="showDashboard()">Konfigurator &amp; Statistik</button>
+        <button class="nav-link hidden" id="nav-exam" onclick="showExamView()">Aktive Klausur</button>
+        <button class="nav-link hidden" id="nav-result" onclick="showResultView()">Auswertung</button>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <span id="status-badge" class="badge-pill">NotebookLM verbunden</span>
+      <button class="btn-outline-sm" onclick="openSettingsModal()">Android &amp; API-Key</button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: DASHBOARD & KONFIGURATOR -->
+  <main id="view-dashboard" class="container no-print">
+    <div class="dashboard-grid">
+      <!-- Left: Exam Configurator -->
+      <section class="card config-card">
+        <div class="card-header">
+          <h1>Neue Probeklausur konfigurieren</h1>
+          <p class="subtitle">Direkt verknüpft mit deinen Google NotebookLM-Unterlagen</p>
+        </div>
+
+        <!-- Presets Bar -->
+        <div class="presets-bar">
+          <label class="field-label">Gespeicherte Presets:</label>
+          <div class="preset-row">
+            <select id="preset-select" class="input-ctrl">
+              <option value="">-- Preset wählen --</option>
+            </select>
+            <button class="btn-secondary-sm" onclick="applySelectedPreset()">Laden</button>
+            <button class="btn-secondary-sm" onclick="saveCurrentPreset()">Als Preset speichern</button>
+            <button class="btn-danger-sm" onclick="deleteSelectedPreset()" title="Preset löschen">✕</button>
+          </div>
+        </div>
+
+        <!-- Notebook & Sources -->
+        <div class="form-group">
+          <label class="field-label" for="notebook-select">1. Fach (NotebookLM)</label>
+          <div class="row-gap">
+            <select id="notebook-select" class="input-ctrl" onchange="onNotebookChange()">
+              <option value="">Notebooks werden geladen...</option>
+            </select>
+            <button class="btn-secondary-sm" onclick="loadNotebooks()">Aktualisieren</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="row-between">
+            <label class="field-label">2. Quellen / Themenblöcke auswählen</label>
+            <div>
+              <button class="link-btn" onclick="toggleAllSources(true)">Alle</button> ·
+              <button class="link-btn" onclick="toggleAllSources(false)">Keine</button>
+            </div>
+          </div>
+          <div id="sources-list" class="sources-box">
+            <div class="muted">Wähle ein Fach aus...</div>
+          </div>
+        </div>
+
+        <!-- Format, Mode, Timer, Count, Difficulty -->
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="field-label">3. Prüfungsformat</label>
+            <div class="segmented" id="format-seg">
+              <button type="button" class="seg-btn active" data-val="eklausur" onclick="setSeg('format', 'eklausur', this)">E-Klausur (Moodle-Stil)</button>
+              <button type="button" class="seg-btn" data-val="written" onclick="setSeg('format', 'written', this)">Schriftlich (+ Foto)</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="field-label">4. Trainingsmodus</label>
+            <div class="segmented" id="mode-seg">
+              <button type="button" class="seg-btn active" data-val="exam" onclick="setSeg('mode', 'exam', this)">Prüfungsmodus</button>
+              <button type="button" class="seg-btn" data-val="training" onclick="setSeg('mode', 'training', this)">Übung (mit Tipps)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="field-label" for="duration-select">Zeitlimit</label>
+            <select id="duration-select" class="input-ctrl">
+              <option value="15">15 Min. (Quick-Check)</option>
+              <option value="30">30 Min.</option>
+              <option value="45" selected>45 Min.</option>
+              <option value="60">60 Min.</option>
+              <option value="90">90 Min. (Vollklausur)</option>
+              <option value="0">Ohne Timer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="num-questions">Aufgabenanzahl</label>
+            <input id="num-questions" type="number" min="1" max="15" value="6" class="input-ctrl" />
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="difficulty-select">Schwierigkeit</label>
+            <select id="difficulty-select" class="input-ctrl">
+              <option value="Basis">Basis</option>
+              <option value="Klausurniveau" selected>Klausurniveau</option>
+              <option value="Schwer">Schwer (Transfer)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Question Types -->
+        <div class="form-group">
+          <label class="field-label">5. Aufgabentypen</label>
+          <div class="chip-grid">
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="calculated" checked /> Rechnen (Zahl + Einheit)</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="multichoice" checked /> Multiple Choice (a–h)</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="ordering" checked /> Reihenfolge / Sortieren</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="ddmarker" checked /> Diagramm-Marker (Bode)</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="written" checked /> Schriftlich / Herleitung</label>
+          </div>
+        </div>
+
+        <!-- Past Exam & Formula Sheet Upload -->
+        <div class="form-row-2">
+          <div class="upload-box">
+            <label class="field-label">Formelsammlung (Split-Screen PDF)</label>
+            <input type="file" id="upload-formula" accept=".pdf,image/*" onchange="uploadDoc('formula_sheet', this)" />
+            <div id="formula-doc-list" class="doc-list"></div>
+          </div>
+          <div class="upload-box">
+            <label class="field-label">Altklausur-Stil-Import (PDF / Bild)</label>
+            <input type="file" id="upload-past" accept=".pdf,image/*" onchange="uploadDoc('past_exam', this)" />
+            <div id="past-doc-list" class="doc-list"></div>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button id="btn-start-exam" class="btn-moodle-primary btn-lg" onclick="startExam(false)">
+            Klausur jetzt starten →
+          </button>
+          <button id="btn-weak-booster" class="btn-booster" onclick="startExam(true)">
+            ⚡ 1-Klick Schwächen-Booster
+          </button>
+        </div>
+      </section>
+
+      <!-- Right: Progress, Grade Curve & Weak Topics -->
+      <aside class="stats-col">
+        <div class="card">
+          <h2>Noten-Verlauf &amp; Fortschritt</h2>
+          <div class="chart-wrap">
+            <canvas id="grade-chart"></canvas>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Themen-Analyse (Schwächen-Tracker)</h2>
+          <div id="weak-topics-list" class="weak-list">
+            <div class="muted">Schließe deine erste Probeklausur ab, um Schwachstellen zu sehen.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- VIEW 2: ACTIVE EXAM (HSD MOODLE QUIZ LAYOUT) -->
+  <section id="view-exam" class="hidden no-print">
+    <div class="moodle-shell">
+      <div class="moodle-header-bar">
+        <div>
+          <div class="breadcrumb" id="exam-breadcrumb">HSD / Klausurtrainer</div>
+          <div class="exam-title-row">
+            <h1 id="exam-title">Probeklausur</h1>
+            <span id="exam-source-badge" class="badge-pill"></span>
+          </div>
+        </div>
+        <div class="moodle-header-actions">
+          <button class="btn-secondary-sm" onclick="toggleFormulaDrawer()">📐 Formelsammlung</button>
+          <button class="btn-secondary-sm" onclick="printExamPdf('exam')">🖨️ PDF Klausur</button>
+          <div id="timer-wrap" class="timer-wrap">
+            <div class="timer-box" id="timer-box">Verbleibende Zeit <strong id="timer-display">0:45:00</strong></div>
+            <button class="btn-secondary-sm" id="timer-hide-btn" onclick="toggleTimerVisibility()">Verbergen</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="moodle-workspace" id="moodle-workspace">
+        <!-- Main Question Column -->
+        <div class="moodle-main">
+          <div class="moodle-question-row" id="question-container">
+            <!-- Left .info card -->
+            <div class="q-info-card">
+              <div class="q-num" id="q-info-num">Frage 1</div>
+              <div class="q-status" id="q-info-status">Bisher nicht beantwortet</div>
+              <div class="q-points" id="q-info-points">Erreichbare Punkte: 2,00</div>
+              <button class="flag-btn" id="q-flag-btn" onclick="toggleFlagCurrent()">⚑ Frage markieren</button>
+            </div>
+
+            <!-- Right .formulation box -->
+            <div class="q-content-col">
+              <div class="q-formulation">
+                <div class="q-meta-title" id="q-title-label"></div>
+                <div class="q-prompt" id="q-prompt"></div>
+                <div id="q-widget" class="q-widget"></div>
+
+                <!-- Training Mode Staged Hints -->
+                <div id="q-hints-box" class="hints-box hidden">
+                  <button class="btn-secondary-sm" onclick="revealHint(1)">💡 Hinweis 1</button>
+                  <button class="btn-secondary-sm" onclick="revealHint(2)">🧩 Ansatz / Formel (Hinweis 2)</button>
+                  <div id="hint-1-text" class="hint-text hidden"></div>
+                  <div id="hint-2-text" class="hint-text hidden"></div>
+                </div>
+              </div>
+
+              <!-- Scratchpad / Digitales Schmierblatt -->
+              <div class="scratchpad-box">
+                <button type="button" class="scratchpad-toggle" onclick="toggleScratchpad()">
+                  📝 Digitales Schmierblatt / Zwischenrechnung (ausklappen)
+                </button>
+                <div id="scratchpad-body" class="hidden">
+                  <textarea id="scratchpad-textarea" class="scratchpad-textarea" placeholder="Schreibe hier Zwischenrechnungen oder Notizen auf..." oninput="onScratchpadInput()"></textarea>
+                </div>
+              </div>
+
+              <!-- Bottom Prev / Next Moodle buttons -->
+              <div class="moodle-pager">
+                <button id="btn-prev-q" class="btn-moodle-gray" onclick="prevQuestion()">Vorherige Seite</button>
+                <button id="btn-next-q" class="btn-moodle-primary" onclick="nextOrFinish()">Nächste Seite</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Test-Navigation Sidebar -->
+        <aside class="test-nav-card">
+          <div class="test-nav-title">Test-Navigation</div>
+          <div id="test-nav-grid" class="qn-grid"></div>
+          <button class="link-btn finish-link" onclick="confirmSubmitExam()">Versuch abschließen ...</button>
+        </aside>
+
+        <!-- Collapsible Split-Screen Formula Sheet Drawer -->
+        <aside id="formula-drawer" class="formula-drawer hidden">
+          <div class="formula-drawer-header">
+            <strong>Formelsammlung</strong>
+            <button class="btn-secondary-sm" onclick="toggleFormulaDrawer()">✕</button>
+          </div>
+          <div id="formula-drawer-body" class="formula-drawer-body"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: AUSWERTUNG & KI-TUTOR -->
+  <section id="view-result" class="container hidden no-print">
+    <div class="card result-summary-card">
+      <div class="result-top">
+        <div>
+          <h1 id="res-title">Auswertung</h1>
+          <p class="subtitle" id="res-subtitle"></p>
+        </div>
+        <div class="grade-badge-box">
+          <div class="grade-label">HSD Note</div>
+          <div class="grade-value" id="res-grade">1,7</div>
+          <div class="grade-sub" id="res-score">15,5 / 18,00 Pkt. (86,1%)</div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="btn-moodle-primary" onclick="retrySameConfig()">🔄 Neuer Versuch (neue Zahlenwerte)</button>
+        <button class="btn-booster" onclick="startExam(true)">⚡ Schwächen-Booster starten</button>
+        <button class="btn-secondary-sm" onclick="printExamPdf('solution')">📄 PDF Musterlösung drucken</button>
+        <button class="btn-secondary-sm" onclick="showDashboard()">← Zurück zum Konfigurator</button>
+      </div>
+    </div>
+
+    <div id="res-questions-list" class="res-questions-list"></div>
+  </section>
+
+  <!-- PRINTABLE PDF VIEW (ONLY VISIBLE IN @media print) -->
+  <section id="print-sheet" class="print-only"></section>
+
+  <!-- SETTINGS & ANDROID PWA MODAL -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Android-App &amp; KI-Einstellungen</h2>
+        <button class="btn-secondary-sm" onclick="closeSettingsModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-banner">
+          <strong>📱 Auf Android installieren (PWA):</strong><br />
+          Öffne im selben WLAN auf deinem Handy in Chrome diese URL:<br />
+          <code id="lan-url-display" class="lan-code">http://...</code><br />
+          Tippe dann auf <em>Menü (⋮) → „Zum Startbildschirm hinzufügen“</em>.
+        </div>
+        <div class="form-group" style="margin-top:16px;">
+          <label class="field-label" for="gemini-key-input">Gemini API-Key (optional, für KI-Aufgaben, Handschrift-Foto-Korrektur &amp; KI-Tutor)</label>
+          <input id="gemini-key-input" type="password" class="input-ctrl" placeholder="AIza..." />
+          <small class="muted" id="gemini-key-status">Status wird geladen...</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-moodle-primary" onclick="saveSettings()">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
