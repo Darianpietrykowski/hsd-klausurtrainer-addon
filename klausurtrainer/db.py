@@ -303,6 +303,50 @@ def get_attempt(attempt_id: int) -> Optional[dict[str, Any]]:
         }
 
 
+def list_open_attempts() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, notebook_id, notebook_name, title, exam_format, mode, duration_sec,
+                   elapsed_sec, max_score, exam_json, answers_json, created_at
+            FROM attempts
+            WHERE completed_at IS NULL
+            ORDER BY id DESC
+            LIMIT 12
+            """
+        ).fetchall()
+        out = []
+        for r in rows:
+            exam = json.loads(r["exam_json"])
+            ans = json.loads(r["answers_json"]).get("answers", {})
+            total_q = len(exam.get("questions", []))
+            answered_q = sum(1 for v in ans.values() if v)
+            out.append(
+                {
+                    "id": r["id"],
+                    "notebook_id": r["notebook_id"],
+                    "notebook_name": r["notebook_name"],
+                    "title": r["title"],
+                    "exam_format": r["exam_format"],
+                    "mode": r["mode"],
+                    "duration_sec": r["duration_sec"],
+                    "elapsed_sec": r["elapsed_sec"],
+                    "max_score": r["max_score"],
+                    "total_questions": total_q,
+                    "answered_questions": answered_q,
+                    "created_at": r["created_at"],
+                }
+            )
+        return out
+
+
+def delete_attempt(attempt_id: int) -> None:
+    with get_conn() as conn:
+        conn.execute("DELETE FROM topic_stats WHERE attempt_id = ?", (attempt_id,))
+        conn.execute("DELETE FROM attempts WHERE id = ?", (attempt_id,))
+        conn.commit()
+
+
 def save_attempt_progress(attempt_id: int, answers_payload: dict[str, Any], elapsed_sec: int) -> None:
     with get_conn() as conn:
         conn.execute(
