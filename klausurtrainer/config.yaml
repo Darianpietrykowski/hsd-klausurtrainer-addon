@@ -1,5 +1,5 @@
 name: "HSD Klausurtrainer"
-version: "1.1.0"
+version: "1.1.1"
 slug: "klausurtrainer"
 description: "HSD-Moodle Klausurtrainer mit NotebookLM-Anbindung & Android PWA"
 arch:
