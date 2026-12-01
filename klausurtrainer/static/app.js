@@ -400,7 +400,12 @@ function loadAttemptIntoExam(att) {
   document.getElementById("nav-exam").classList.remove("hidden");
   document.getElementById("exam-breadcrumb").textContent = `HSD / ${att.notebook_name} / ${att.exam_format === "written" ? "Schriftlich" : "E-Klausur"}`;
   document.getElementById("exam-title").textContent = att.title;
-  const genSrc = att.exam?.generator_source === "gemini" ? "KI-generiert" : "Parametrischer HSD-Pool";
+  const genSrc =
+    att.exam?.generator_source === "agy_model"
+      ? "AGY (Hydrogen/Neon)"
+      : att.exam?.generator_source === "gemini"
+      ? "KI-generiert"
+      : "Parametrischer HSD-Pool";
   document.getElementById("exam-source-badge").textContent = genSrc;
 
   populateFormulaDrawer();
@@ -1074,4 +1079,84 @@ async function saveSettings() {
   document.getElementById("gemini-key-input").value = "";
   closeSettingsModal();
   await loadInfo();
+}
+
+/* =========================================================
+   AGY PROTOKOLL (JOB QUEUE + AUTO-POLLING WAIT SCREEN)
+   ========================================================= */
+let agyPollInterval = null;
+
+async function startAgyExam(weakSpot = false) {
+  const cfg = getCurrentConfig();
+  if (!cfg.notebook_id) {
+    cfg.notebook_id = "manual";
+    cfg.notebook_name = "Regelungstechnik";
+  }
+  try {
+    const res = await apiFetch("/api/agy/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        job_type: "generate_exam",
+        payload: { ...cfg, weak_spot: weakSpot },
+      }),
+    });
+    openAgyWait(res.job.id, "generate_exam", `Klausur-Auftrag #${res.job.id} (${cfg.notebook_name}) gespeichert!`);
+  } catch (err) {
+    alert("Fehler beim Speichern des AGY-Auftrags: " + err.message);
+  }
+}
+
+async function submitForAgyGrading() {
+  if (!state.currentAttempt) return;
+  stopTimer();
+  await autoSave();
+  try {
+    const res = await apiFetch("/api/agy/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        job_type: "grade_exam",
+        attempt_id: state.currentAttempt.id,
+        payload: {
+          attempt_id: state.currentAttempt.id,
+          notebook_name: state.currentAttempt.notebook_name,
+          title: state.currentAttempt.title,
+        },
+      }),
+    });
+    openAgyWait(res.job.id, "grade_exam", `Korrektur-Auftrag #${res.job.id} (inkl. Handschrift) gespeichert!`);
+  } catch (err) {
+    alert("Fehler beim Speichern des Korrektur-Auftrags: " + err.message);
+  }
+}
+
+function openAgyWait(jobId, jobType, msg) {
+  document.getElementById("agy-wait-msg").textContent = msg;
+  document.getElementById("agy-wait-status").textContent = `Auftrag #${jobId} wartet auf Antigravity...`;
+  document.getElementById("agy-wait-modal").classList.remove("hidden");
+  if (agyPollInterval) clearInterval(agyPollInterval);
+  agyPollInterval = setInterval(async () => {
+    try {
+      const data = await apiFetch(`/api/agy/jobs/${jobId}`);
+      const job = data.job;
+      if (job.status === "done") {
+        cancelAgyWait();
+        if (jobType === "generate_exam" && job.attempt_id) {
+          const attData = await apiFetch(`/api/exams/${job.attempt_id}`);
+          loadAttemptIntoExam(attData.attempt);
+        } else if (jobType === "grade_exam" && job.attempt_id) {
+          await openAttemptResult(job.attempt_id);
+        }
+      }
+    } catch {}
+  }, 3000);
+}
+
+function cancelAgyWait() {
+  if (agyPollInterval) {
+    clearInterval(agyPollInterval);
+    agyPollInterval = null;
+  }
+  document.getElementById("agy-wait-modal").classList.add("hidden");
 }
