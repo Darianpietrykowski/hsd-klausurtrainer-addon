@@ -151,8 +151,11 @@
         </div>
 
         <div class="action-bar">
-          <button id="btn-start-exam" class="btn-moodle-primary btn-lg" onclick="startExam(false)">
-            Klausur jetzt starten →
+          <button id="btn-agy-exam" class="btn-moodle-primary btn-lg" onclick="startAgyExam(false)">
+            🚀 Mit AGY (Hydrogen/Neon) erstellen
+          </button>
+          <button id="btn-start-exam" class="btn-secondary-sm btn-lg" onclick="startExam(false)">
+            Sofort starten (Pool / API)
           </button>
           <button id="btn-weak-booster" class="btn-booster" onclick="startExam(true)">
             ⚡ 1-Klick Schwächen-Booster
@@ -253,6 +256,7 @@
           <div class="test-nav-title">Test-Navigation</div>
           <div id="test-nav-grid" class="qn-grid"></div>
           <button class="link-btn finish-link" onclick="confirmSubmitExam()">Versuch abschließen ...</button>
+          <button class="btn-booster" style="width:100%;margin-top:10px;font-size:12.5px;" onclick="submitForAgyGrading()">🚀 Mit AGY (Hydrogen/Neon) korrigieren</button>
         </aside>
 
         <!-- Collapsible Split-Screen Formula Sheet Drawer -->
@@ -294,6 +298,29 @@
 
   <!-- PRINTABLE PDF VIEW (ONLY VISIBLE IN @media print) -->
   <section id="print-sheet" class="print-only"></section>
+
+  <!-- AGY WAIT SCREEN MODAL -->
+  <div id="agy-wait-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <div class="modal-header">
+        <h2>⏳ Warte auf Antigravity (AGY)</h2>
+        <button class="btn-secondary-sm" onclick="cancelAgyWait()">✕</button>
+      </div>
+      <div class="modal-body" style="padding:18px 8px;">
+        <div style="font-size:36px;margin-bottom:8px;">🚀</div>
+        <p id="agy-wait-msg" style="font-size:15px;font-weight:600;margin-bottom:10px;">
+          Auftrag wurde gespeichert!
+        </p>
+        <div class="info-banner" style="text-align:left;">
+          <strong>Nächster Schritt:</strong><br />
+          Öffne <strong>Antigravity</strong> (wähle <em>Hydrogen</em> oder <em>Neon</em>) und schreibe einfach:<br />
+          <code class="lan-code">AGY Protokoll</code><br />
+          <span class="muted">Dieser Bildschirm aktualisiert sich automatisch, sobald AGY fertig ist.</span>
+        </div>
+        <div id="agy-wait-status" class="muted" style="margin-top:12px;">Prüfe Status alle 3 Sekunden...</div>
+      </div>
+    </div>
+  </div>
 
   <!-- SETTINGS & ANDROID PWA MODAL -->
   <div id="settings-modal" class="modal-backdrop hidden">
