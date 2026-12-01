@@ -17,16 +17,20 @@ from db import (
     UPLOADS_DIR,
     add_document,
     calculate_hsd_grade,
+    complete_agy_job,
     complete_attempt,
+    create_agy_job,
     create_attempt,
     create_preset,
     delete_preset,
+    get_agy_job,
     get_attempt,
     get_gcloud_project,
     get_gemini_api_key,
     get_stats,
     init_db,
     list_documents,
+    list_pending_agy_jobs,
     list_presets,
     save_attempt_progress,
     set_setting,
@@ -518,6 +522,92 @@ async def api_tutor(payload: TutorPayload) -> dict[str, Any]:
 @app.get("/api/stats")
 def api_stats(notebook_id: Optional[str] = None) -> dict[str, Any]:
     return get_stats(notebook_id)
+
+
+class CreateAgyJobPayload(BaseModel):
+    job_type: str  # "generate_exam" | "grade_exam"
+    payload: dict[str, Any] = {}
+    attempt_id: Optional[int] = None
+
+
+class CompleteAgyJobPayload(BaseModel):
+    exam: Optional[dict[str, Any]] = None
+    grading: Optional[dict[str, Any]] = None
+    message: str = ""
+
+
+@app.post("/api/agy/jobs")
+def api_create_agy_job(req: CreateAgyJobPayload) -> dict[str, Any]:
+    job = create_agy_job(req.job_type, req.payload, req.attempt_id)
+    return {"job": job}
+
+
+@app.get("/api/agy/jobs/pending")
+def api_list_pending_agy_jobs() -> dict[str, Any]:
+    return {"jobs": list_pending_agy_jobs()}
+
+
+@app.get("/api/agy/jobs/{job_id}")
+def api_get_agy_job(job_id: int) -> dict[str, Any]:
+    job = get_agy_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"job": job}
+
+
+@app.post("/api/agy/jobs/{job_id}/complete")
+def api_complete_agy_job(job_id: int, req: CompleteAgyJobPayload) -> dict[str, Any]:
+    job = get_agy_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    if job["job_type"] == "generate_exam" and req.exam:
+        cfg = job["payload"]
+        exam = req.exam
+        exam.setdefault("generator_source", "agy_model")
+        duration_sec = max(0, int(cfg.get("duration_min", 45)) * 60)
+        att_id = create_attempt(
+            notebook_id=cfg.get("notebook_id", "manual"),
+            notebook_name=cfg.get("notebook_name", "Fach"),
+            title=exam.get("title") or f"AGY Klausur – {cfg.get('notebook_name', '')}",
+            exam_format=cfg.get("exam_format", "eklausur"),
+            mode=cfg.get("mode", "exam"),
+            duration_sec=duration_sec,
+            config=cfg,
+            exam=exam,
+        )
+        updated = complete_agy_job(job_id, {"attempt_id": att_id, "message": req.message}, attempt_id=att_id)
+        return {"job": updated, "attempt": get_attempt(att_id)}
+
+    if job["job_type"] == "grade_exam" and req.grading and job.get("attempt_id"):
+        att = get_attempt(job["attempt_id"])
+        if not att:
+            raise HTTPException(status_code=404, detail="Attempt not found")
+        results = req.grading.get("results", {})
+        total_score = round(sum(float(r.get("earned", 0.0)) for r in results.values()), 2)
+        max_score = round(sum(float(q.get("points", 1.0)) for q in att["exam"].get("questions", [])), 2)
+        grade = calculate_hsd_grade(total_score, max_score)
+        grading_obj = {"results": results, "total_score": total_score, "max_score": max_score, "grade": grade}
+        topic_entries = [
+            (q.get("topic", att["notebook_name"]), float(results.get(q["id"], {}).get("earned", 0.0)), float(q.get("points", 1.0)))
+            for q in att["exam"].get("questions", [])
+        ]
+        complete_attempt(
+            attempt_id=att["id"],
+            notebook_id=att["notebook_id"],
+            score=total_score,
+            max_score=max_score,
+            grade=grade,
+            answers_payload=att["answers"],
+            grading=grading_obj,
+            elapsed_sec=att["elapsed_sec"],
+            topic_entries=topic_entries,
+        )
+        updated = complete_agy_job(job_id, {"attempt_id": att["id"], "message": req.message}, attempt_id=att["id"])
+        return {"job": updated, "attempt": get_attempt(att["id"])}
+
+    updated = complete_agy_job(job_id, {"message": req.message})
+    return {"job": updated}
 
 
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
