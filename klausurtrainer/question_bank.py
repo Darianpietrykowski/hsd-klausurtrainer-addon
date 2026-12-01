@@ -9,6 +9,97 @@ def _round_sig(val: float, digits: int = 3) -> float:
     return round(val, digits)
 
 
+def _svg_control_loop(gr_label: str = "G_R(s)", gs_label: str = "G_S(s)") -> str:
+    return (
+        f'<svg viewBox="0 0 560 150" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">'
+        '<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
+        '<path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/></marker></defs>'
+        '<line x1="20" y1="50" x2="105" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr)"/>'
+        '<text x="30" y="42" font-size="13" font-family="sans-serif" fill="#0f172a">w(t)</text>'
+        '<circle cx="125" cy="50" r="14" fill="#fff" stroke="#0f172a" stroke-width="2"/>'
+        '<text x="103" y="44" font-size="12" fill="#0f172a">+</text>'
+        '<text x="131" y="76" font-size="14" fill="#d93025" font-weight="bold">−</text>'
+        '<line x1="139" y1="50" x2="205" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr)"/>'
+        '<text x="158" y="42" font-size="13" font-family="sans-serif" fill="#0f172a">e(t)</text>'
+        '<rect x="210" y="30" width="95" height="40" rx="4" fill="#e7f3f5" stroke="#0073a5" stroke-width="2"/>'
+        f'<text x="257" y="55" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">{gr_label}</text>'
+        '<line x1="305" y1="50" x2="360" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr)"/>'
+        '<text x="320" y="42" font-size="13" font-family="sans-serif" fill="#0f172a">u(t)</text>'
+        '<rect x="365" y="30" width="100" height="40" rx="4" fill="#e7f3f5" stroke="#0073a5" stroke-width="2"/>'
+        f'<text x="415" y="55" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">{gs_label}</text>'
+        '<line x1="465" y1="50" x2="540" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr)"/>'
+        '<text x="505" y="42" font-size="13" font-family="sans-serif" fill="#0f172a">y(t)</text>'
+        '<circle cx="495" cy="50" r="3" fill="#0f172a"/>'
+        '<polyline points="495,50 495,120 125,120 125,68" fill="none" stroke="#0f172a" stroke-width="2" marker-end="url(#arr)"/>'
+        '<text x="310" y="136" text-anchor="middle" font-size="12" fill="#475569">Einheitsrückführung (H(s) = 1)</text>'
+        '</svg>'
+    )
+
+
+def _svg_voltage_divider(r_v: int, r_s: int, u_0: float) -> str:
+    return (
+        '<svg viewBox="0 0 420 175" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">'
+        '<line x1="80" y1="25" x2="220" y2="25" stroke="#0f172a" stroke-width="2"/>'
+        '<line x1="80" y1="150" x2="320" y2="150" stroke="#0f172a" stroke-width="2"/>'
+        '<line x1="80" y1="25" x2="80" y2="150" stroke="#0f172a" stroke-width="2"/>'
+        f'<text x="30" y="92" font-size="13" font-weight="bold" fill="#0073a5">U₀={u_0}V</text>'
+        '<line x1="220" y1="25" x2="220" y2="42" stroke="#0f172a" stroke-width="2"/>'
+        '<rect x="206" y="42" width="28" height="36" fill="#fff" stroke="#0f172a" stroke-width="2"/>'
+        f'<text x="242" y="65" font-size="12" fill="#0f172a">R_v = {r_v} Ω</text>'
+        '<line x1="220" y1="78" x2="220" y2="96" stroke="#0f172a" stroke-width="2"/>'
+        '<rect x="206" y="96" width="28" height="36" fill="#e7f3f5" stroke="#0073a5" stroke-width="2"/>'
+        f'<text x="242" y="118" font-size="12" fill="#0f172a">R_s = {r_s} Ω</text>'
+        '<line x1="220" y1="132" x2="220" y2="150" stroke="#0f172a" stroke-width="2"/>'
+        '<circle cx="220" cy="87" r="3" fill="#0f172a"/>'
+        '<line x1="220" y1="87" x2="320" y2="87" stroke="#0f172a" stroke-width="2"/>'
+        '<circle cx="320" cy="87" r="3.5" fill="#fff" stroke="#0f172a" stroke-width="2"/>'
+        '<circle cx="320" cy="150" r="3.5" fill="#fff" stroke="#0f172a" stroke-width="2"/>'
+        '<line x1="345" y1="92" x2="345" y2="145" stroke="#d93025" stroke-width="1.8"/>'
+        '<text x="355" y="122" font-size="13" font-weight="bold" fill="#d93025">u_s</text>'
+        '</svg>'
+    )
+
+
+def _svg_dms_bridge() -> str:
+    return (
+        '<svg viewBox="0 0 420 185" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">'
+        '<polygon points="210,20 310,92 210,164 110,92" fill="none" stroke="#0f172a" stroke-width="2"/>'
+        '<rect x="142" y="42" width="32" height="18" transform="rotate(-36 158 51)" fill="#e7f3f5" stroke="#0073a5" stroke-width="2"/>'
+        '<text x="112" y="42" font-size="12" font-weight="bold" fill="#0073a5">R₁ + ΔR (DMS)</text>'
+        '<rect x="246" y="42" width="32" height="18" transform="rotate(36 262 51)" fill="#fff" stroke="#0f172a" stroke-width="2"/>'
+        '<text x="275" y="42" font-size="12" fill="#0f172a">R₂</text>'
+        '<rect x="142" y="122" width="32" height="18" transform="rotate(36 158 131)" fill="#fff" stroke="#0f172a" stroke-width="2"/>'
+        '<text x="132" y="152" font-size="12" fill="#0f172a">R₄</text>'
+        '<rect x="246" y="122" width="32" height="18" transform="rotate(-36 262 131)" fill="#fff" stroke="#0f172a" stroke-width="2"/>'
+        '<text x="275" y="152" font-size="12" fill="#0f172a">R₃</text>'
+        '<line x1="110" y1="92" x2="310" y2="92" stroke="#d93025" stroke-width="1.8" stroke-dasharray="4 3"/>'
+        '<circle cx="210" cy="92" r="14" fill="#fff" stroke="#d93025" stroke-width="2"/>'
+        '<text x="210" y="96" text-anchor="middle" font-size="11" font-weight="bold" fill="#d93025">U_d</text>'
+        '<text x="210" y="14" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">+U₀</text>'
+        '<text x="210" y="180" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">GND</text>'
+        '</svg>'
+    )
+
+
+def _svg_pt1_step(k_p: float, t_1: float) -> str:
+    return (
+        '<svg viewBox="0 0 440 165" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">'
+        '<line x1="45" y1="135" x2="410" y2="135" stroke="#0f172a" stroke-width="1.8"/>'
+        '<line x1="45" y1="135" x2="45" y2="15" stroke="#0f172a" stroke-width="1.8"/>'
+        '<line x1="45" y1="35" x2="395" y2="35" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5 4"/>'
+        '<text x="12" y="39" font-size="11" fill="#475569">y(∞)</text>'
+        '<path d="M 45 135 Q 110 55, 220 40 T 395 35" fill="none" stroke="#0073a5" stroke-width="2.5"/>'
+        '<line x1="45" y1="135" x2="145" y2="35" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4 3"/>'
+        '<line x1="145" y1="35" x2="145" y2="135" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 3"/>'
+        f'<text x="145" y="152" text-anchor="middle" font-size="12" font-weight="bold" fill="#d93025">T₁ = {t_1} s</text>'
+        '<text x="260" y="75" font-size="11" fill="#0073a5">63,2 % bei t = T₁</text>'
+        f'<text x="320" y="25" font-size="11" fill="#0f172a">K_P = {k_p}</text>'
+        '<text x="415" y="139" font-size="12" fill="#0f172a">t</text>'
+        '<text x="36" y="16" font-size="12" fill="#0f172a">y(t)</text>'
+        '</svg>'
+    )
+
+
 def _mt_temp_conversion(idx: int) -> dict[str, Any]:
     kelvin = random.choice([124, 215, 293, 310, 373, 428, 77, 195])
     celsius = round(kelvin - 273.15, 2)
@@ -90,6 +181,8 @@ def _mt_voltage_divider_sensitivity(idx: int) -> dict[str, Any]:
             f"= {e_mv_per_ohm}\\,\\frac{{\\text{{mV}}}}{{\\Omega}}$$"
         ),
         "params": {"U_0": u_0, "R_v": r_v, "R_s": r_s},
+        "diagram_svg": _svg_voltage_divider(r_v, r_s, u_0),
+        "diagram_caption": "Abb.: Unbelasteter Spannungsteiler mit resistivem Sensor R_s",
         "config": {
             "expected_value": e_mv_per_ohm,
             "expected_unit": "mV/Ω",
@@ -157,6 +250,8 @@ def _mt_dms_quarter_bridge(idx: int) -> dict[str, Any]:
             f"= {eps_um_m}\\,\\mu\\text{{m}}/\\text{{m}}$$"
         ),
         "params": {"k": k_factor, "U_0": u_0, "dU_uV": u_err_uv},
+        "diagram_svg": _svg_dms_bridge(),
+        "diagram_caption": "Abb.: Wheatstonesche Viertelbrücke mit aktivem DMS (R₁ + ΔR)",
         "config": {
             "expected_value": eps_um_m,
             "expected_unit": "µm/m",
@@ -221,6 +316,8 @@ def _rt_pt1_gain_timeconst(idx: int) -> dict[str, Any]:
         "hint_2": "Durch die $+1$ im Nenner gilt $G(0) = K_P$, also $y(\\infty) = K_P \\cdot u_0$.",
         "solution_md": f"$$y(\\infty) = G(0) \\cdot u_0 = {k_p} \\cdot {u_step} = {y_inf}$$",
         "params": {"K_P": k_p, "T_1": t_1, "u_0": u_step},
+        "diagram_svg": _svg_pt1_step(k_p, t_1),
+        "diagram_caption": "Abb.: Prinzipielle Sprungantwort eines PT1-Übertragungsglieds",
         "config": {
             "expected_value": y_inf,
             "expected_unit": "[1]",
@@ -254,6 +351,8 @@ def _rt_closed_loop_dc_gain(idx: int) -> dict[str, Any]:
             f"= \\frac{{{k_o}}}{{{1+k_o}}} = {y_inf}$$"
         ),
         "params": {"K_R": k_r, "K_S": k_s},
+        "diagram_svg": _svg_control_loop(f"K_R = {k_r}", f"{k_s} / (2s+1)"),
+        "diagram_caption": "Abb.: Blockschaltbild des Standardregelkreises mit Einheitsrückführung",
         "config": {
             "expected_value": y_inf,
             "expected_unit": "[1]",
@@ -477,6 +576,8 @@ def _written_rt(idx: int) -> dict[str, Any]:
             "c) Durch die $+1$ im Nenner ist $G(0) = K$ direkt die statische Übertragungsverstärkung und $T$ direkt die ablesbare Zeitkonstante."
         ),
         "params": {"K_S": k_s, "T_1": t_1, "T_2": t_2},
+        "diagram_svg": _svg_control_loop("PI-Regler G_R(s)", "PT2-Strecke G_S(s)"),
+        "diagram_caption": "Abb.: Regelkreis zur Pol-Nullstellen-Kompensation",
         "config": {
             "rubric": [
                 "Korrekte Formel für G_0(s) (1.5 P)",
