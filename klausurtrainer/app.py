@@ -22,6 +22,7 @@ from db import (
     create_agy_job,
     create_attempt,
     create_preset,
+    delete_attempt,
     delete_preset,
     get_agy_job,
     get_attempt,
@@ -30,6 +31,7 @@ from db import (
     get_stats,
     init_db,
     list_documents,
+    list_open_attempts,
     list_pending_agy_jobs,
     list_presets,
     save_attempt_progress,
@@ -265,6 +267,17 @@ async def api_generate_exam(payload: GenerateExamPayload) -> dict[str, Any]:
         exam=exam,
     )
     return {"attempt": get_attempt(attempt_id)}
+
+
+@app.get("/api/exams/open")
+def api_open_attempts() -> dict[str, Any]:
+    return {"attempts": list_open_attempts()}
+
+
+@app.delete("/api/exams/{attempt_id}")
+def api_delete_attempt(attempt_id: int) -> dict[str, Any]:
+    delete_attempt(attempt_id)
+    return {"ok": True}
 
 
 @app.get("/api/exams/{attempt_id}")
