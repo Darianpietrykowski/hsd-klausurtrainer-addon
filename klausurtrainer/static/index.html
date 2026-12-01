@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <meta name="theme-color" content="#0073a5" />
+  <meta name="theme-color" content="#0f172a" />
   <title>HSD Klausurtrainer | NotebookLM Edition</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -14,7 +17,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Top Moodle-style Navbar -->
+  <!-- Modern Topbar -->
   <header class="topbar no-print">
     <div class="topbar-left">
       <div class="hsd-logo" onclick="showDashboard()">
@@ -22,25 +25,36 @@
         <span class="hsd-title">Klausurtrainer</span>
       </div>
       <nav class="topnav">
-        <button class="nav-link active" id="nav-dashboard" onclick="showDashboard()">Konfigurator &amp; Statistik</button>
-        <button class="nav-link hidden" id="nav-exam" onclick="showExamView()">Aktive Klausur</button>
+        <button class="nav-link active" id="nav-dashboard" onclick="showDashboard()">Übersicht &amp; Konfigurator</button>
+        <button class="nav-link hidden" id="nav-exam" onclick="showActiveExamView()">Aktive Klausur</button>
         <button class="nav-link hidden" id="nav-result" onclick="showResultView()">Auswertung</button>
       </nav>
     </div>
     <div class="topbar-right">
-      <span id="status-badge" class="badge-pill">NotebookLM verbunden</span>
-      <button class="btn-outline-sm" onclick="openSettingsModal()">Android &amp; API-Key</button>
+      <span id="status-badge" class="badge-pill">NotebookLM aktiv</span>
+      <button class="btn-glass" onclick="openSettingsModal()">📱 Android &amp; Einstellungen</button>
     </div>
   </header>
 
   <!-- VIEW 1: DASHBOARD & KONFIGURATOR -->
   <main id="view-dashboard" class="container no-print">
+    <!-- RESUME OPEN EXAMS SECTION -->
+    <section id="open-attempts-card" class="card resume-card hidden">
+      <div class="row-between" style="margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0;">▶ Laufende Klausuren fortführen</h2>
+          <p class="muted" style="margin:2px 0 0 0;">Dein Fortschritt und deine Antworten werden automatisch gespeichert.</p>
+        </div>
+      </div>
+      <div id="open-attempts-list" class="resume-grid"></div>
+    </section>
+
     <div class="dashboard-grid">
       <!-- Left: Exam Configurator -->
       <section class="card config-card">
         <div class="card-header">
           <h1>Neue Probeklausur konfigurieren</h1>
-          <p class="subtitle">Direkt verknüpft mit deinen Google NotebookLM-Unterlagen</p>
+          <p class="subtitle">Direkt verknüpft mit deinen NotebookLM-Fächern &amp; Antigravity (Hydrogen / Neon)</p>
         </div>
 
         <!-- Presets Bar -->
@@ -51,7 +65,7 @@
               <option value="">-- Preset wählen --</option>
             </select>
             <button class="btn-secondary-sm" onclick="applySelectedPreset()">Laden</button>
-            <button class="btn-secondary-sm" onclick="saveCurrentPreset()">Als Preset speichern</button>
+            <button class="btn-secondary-sm" onclick="saveCurrentPreset()">Speichern</button>
             <button class="btn-danger-sm" onclick="deleteSelectedPreset()" title="Preset löschen">✕</button>
           </div>
         </div>
@@ -63,13 +77,13 @@
             <select id="notebook-select" class="input-ctrl" onchange="onNotebookChange()">
               <option value="">Notebooks werden geladen...</option>
             </select>
-            <button class="btn-secondary-sm" onclick="loadNotebooks()">Aktualisieren</button>
+            <button class="btn-secondary-sm" onclick="loadNotebooks()">↻</button>
           </div>
         </div>
 
         <div class="form-group">
           <div class="row-between">
-            <label class="field-label">2. Quellen / Themenblöcke auswählen</label>
+            <label class="field-label">2. Quellen / Themenblöcke</label>
             <div>
               <button class="link-btn" onclick="toggleAllSources(true)">Alle</button> ·
               <button class="link-btn" onclick="toggleAllSources(false)">Keine</button>
@@ -80,20 +94,20 @@
           </div>
         </div>
 
-        <!-- Format, Mode, Timer, Count, Difficulty -->
+        <!-- Format & Mode -->
         <div class="form-row-2">
           <div class="form-group">
             <label class="field-label">3. Prüfungsformat</label>
             <div class="segmented" id="format-seg">
-              <button type="button" class="seg-btn active" data-val="eklausur" onclick="setSeg('format', 'eklausur', this)">E-Klausur (Moodle-Stil)</button>
-              <button type="button" class="seg-btn" data-val="written" onclick="setSeg('format', 'written', this)">Schriftlich (+ Foto)</button>
+              <button type="button" class="seg-btn active" data-val="eklausur" onclick="setSeg('format', 'eklausur', this)">E-Klausur (Moodle)</button>
+              <button type="button" class="seg-btn" data-val="written" onclick="setSeg('format', 'written', this)">Klassisch Schriftlich</button>
             </div>
           </div>
           <div class="form-group">
             <label class="field-label">4. Trainingsmodus</label>
             <div class="segmented" id="mode-seg">
               <button type="button" class="seg-btn active" data-val="exam" onclick="setSeg('mode', 'exam', this)">Prüfungsmodus</button>
-              <button type="button" class="seg-btn" data-val="training" onclick="setSeg('mode', 'training', this)">Übung (mit Tipps)</button>
+              <button type="button" class="seg-btn" data-val="training" onclick="setSeg('mode', 'training', this)">Übung (+ Tipps)</button>
             </div>
           </div>
         </div>
@@ -102,7 +116,7 @@
           <div class="form-group">
             <label class="field-label" for="duration-select">Zeitlimit</label>
             <select id="duration-select" class="input-ctrl">
-              <option value="15">15 Min. (Quick-Check)</option>
+              <option value="15">15 Min. (Quick)</option>
               <option value="30">30 Min.</option>
               <option value="45" selected>45 Min.</option>
               <option value="60">60 Min.</option>
@@ -128,11 +142,11 @@
         <div class="form-group">
           <label class="field-label">5. Aufgabentypen</label>
           <div class="chip-grid">
-            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="calculated" checked /> Rechnen (Zahl + Einheit)</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="calculated" checked /> Rechnen (+ Einheit)</label>
             <label class="check-chip"><input type="checkbox" class="qtype-cb" value="multichoice" checked /> Multiple Choice (a–h)</label>
-            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="ordering" checked /> Reihenfolge / Sortieren</label>
-            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="ddmarker" checked /> Diagramm-Marker (Bode)</label>
-            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="written" checked /> Schriftlich / Herleitung</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="ordering" checked /> Reihenfolge</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="ddmarker" checked /> Bode-Diagramm</label>
+            <label class="check-chip"><input type="checkbox" class="qtype-cb" value="written" checked /> Schriftlich / Skizze</label>
           </div>
         </div>
 
@@ -154,11 +168,11 @@
           <button id="btn-agy-exam" class="btn-moodle-primary btn-lg" onclick="startAgyExam(false)">
             🚀 Mit AGY (Hydrogen/Neon) erstellen
           </button>
-          <button id="btn-start-exam" class="btn-secondary-sm btn-lg" onclick="startExam(false)">
+          <button id="btn-start-exam" class="btn-secondary-lg" onclick="startExam(false)">
             Sofort starten (Pool / API)
           </button>
           <button id="btn-weak-booster" class="btn-booster" onclick="startExam(true)">
-            ⚡ 1-Klick Schwächen-Booster
+            ⚡ Schwächen-Booster
           </button>
         </div>
       </section>
@@ -183,7 +197,7 @@
     </div>
   </main>
 
-  <!-- VIEW 2: ACTIVE EXAM (HSD MOODLE QUIZ LAYOUT) -->
+  <!-- VIEW 2A: E-KLAUSUR (HSD MOODLE QUIZ LAYOUT) -->
   <section id="view-exam" class="hidden no-print">
     <div class="moodle-shell">
       <div class="moodle-header-bar">
@@ -195,7 +209,7 @@
           </div>
         </div>
         <div class="moodle-header-actions">
-          <button class="btn-secondary-sm" onclick="toggleFormulaDrawer()">📐 Formelsammlung</button>
+          <button class="btn-secondary-sm" onclick="toggleFormulaDrawer('moodle')">📐 Formelsammlung</button>
           <button class="btn-secondary-sm" onclick="printExamPdf('exam')">🖨️ PDF Klausur</button>
           <div id="timer-wrap" class="timer-wrap">
             <div class="timer-box" id="timer-box">Verbleibende Zeit <strong id="timer-display">0:45:00</strong></div>
@@ -205,10 +219,8 @@
       </div>
 
       <div class="moodle-workspace" id="moodle-workspace">
-        <!-- Main Question Column -->
         <div class="moodle-main">
           <div class="moodle-question-row" id="question-container">
-            <!-- Left .info card -->
             <div class="q-info-card">
               <div class="q-num" id="q-info-num">Frage 1</div>
               <div class="q-status" id="q-info-status">Bisher nicht beantwortet</div>
@@ -216,14 +228,13 @@
               <button class="flag-btn" id="q-flag-btn" onclick="toggleFlagCurrent()">⚑ Frage markieren</button>
             </div>
 
-            <!-- Right .formulation box -->
             <div class="q-content-col">
               <div class="q-formulation">
                 <div class="q-meta-title" id="q-title-label"></div>
                 <div class="q-prompt" id="q-prompt"></div>
+                <div id="q-diagram-box" class="q-diagram-box hidden"></div>
                 <div id="q-widget" class="q-widget"></div>
 
-                <!-- Training Mode Staged Hints -->
                 <div id="q-hints-box" class="hints-box hidden">
                   <button class="btn-secondary-sm" onclick="revealHint(1)">💡 Hinweis 1</button>
                   <button class="btn-secondary-sm" onclick="revealHint(2)">🧩 Ansatz / Formel (Hinweis 2)</button>
@@ -232,17 +243,15 @@
                 </div>
               </div>
 
-              <!-- Scratchpad / Digitales Schmierblatt -->
               <div class="scratchpad-box">
                 <button type="button" class="scratchpad-toggle" onclick="toggleScratchpad()">
                   📝 Digitales Schmierblatt / Zwischenrechnung (ausklappen)
                 </button>
                 <div id="scratchpad-body" class="hidden">
-                  <textarea id="scratchpad-textarea" class="scratchpad-textarea" placeholder="Schreibe hier Zwischenrechnungen oder Notizen auf..." oninput="onScratchpadInput()"></textarea>
+                  <textarea id="scratchpad-textarea" class="scratchpad-textarea" placeholder="Zwischenrechnungen oder Notizen..." oninput="onScratchpadInput()"></textarea>
                 </div>
               </div>
 
-              <!-- Bottom Prev / Next Moodle buttons -->
               <div class="moodle-pager">
                 <button id="btn-prev-q" class="btn-moodle-gray" onclick="prevQuestion()">Vorherige Seite</button>
                 <button id="btn-next-q" class="btn-moodle-primary" onclick="nextOrFinish()">Nächste Seite</button>
@@ -251,7 +260,6 @@
           </div>
         </div>
 
-        <!-- Right Test-Navigation Sidebar -->
         <aside class="test-nav-card">
           <div class="test-nav-title">Test-Navigation</div>
           <div id="test-nav-grid" class="qn-grid"></div>
@@ -259,15 +267,47 @@
           <button class="btn-booster" style="width:100%;margin-top:10px;font-size:12.5px;" onclick="submitForAgyGrading()">🚀 Mit AGY (Hydrogen/Neon) korrigieren</button>
         </aside>
 
-        <!-- Collapsible Split-Screen Formula Sheet Drawer -->
         <aside id="formula-drawer" class="formula-drawer hidden">
           <div class="formula-drawer-header">
             <strong>Formelsammlung</strong>
-            <button class="btn-secondary-sm" onclick="toggleFormulaDrawer()">✕</button>
+            <button class="btn-secondary-sm" onclick="toggleFormulaDrawer('moodle')">✕</button>
           </div>
           <div id="formula-drawer-body" class="formula-drawer-body"></div>
         </aside>
       </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2B: KLASSISCHE SCHRIFTLICHE KLAUSUR (DIN-A4 PAPIERBOGEN) -->
+  <section id="view-written-exam" class="hidden">
+    <div class="paper-floating-bar no-print">
+      <div class="paper-bar-left">
+        <button class="btn-secondary-sm" onclick="showDashboard()">← Pause / Übersicht</button>
+        <span id="written-source-badge" class="badge-pill"></span>
+      </div>
+      <div class="paper-bar-right">
+        <div id="written-timer-wrap" class="timer-wrap">
+          <div class="timer-box" id="written-timer-box">Zeit: <strong id="written-timer-display">0:45:00</strong></div>
+        </div>
+        <button class="btn-secondary-sm" onclick="toggleFormulaDrawer('written')">📐 Formelsammlung</button>
+        <button class="btn-secondary-sm" onclick="window.print()">🖨️ Als PDF drucken</button>
+        <button class="btn-moodle-primary" onclick="confirmSubmitExam()">Abgeben</button>
+        <button class="btn-booster" onclick="submitForAgyGrading()">🚀 Mit AGY korrigieren</button>
+      </div>
+    </div>
+
+    <div class="written-desk" id="written-desk">
+      <article class="paper-sheet" id="written-paper-sheet">
+        <!-- Rendered dynamically by renderWrittenPaperView() -->
+      </article>
+
+      <aside id="written-formula-drawer" class="formula-drawer hidden no-print">
+        <div class="formula-drawer-header">
+          <strong>Formelsammlung</strong>
+          <button class="btn-secondary-sm" onclick="toggleFormulaDrawer('written')">✕</button>
+        </div>
+        <div id="written-formula-drawer-body" class="formula-drawer-body"></div>
+      </aside>
     </div>
   </section>
 
@@ -296,11 +336,11 @@
     <div id="res-questions-list" class="res-questions-list"></div>
   </section>
 
-  <!-- PRINTABLE PDF VIEW (ONLY VISIBLE IN @media print) -->
+  <!-- PRINTABLE PDF VIEW -->
   <section id="print-sheet" class="print-only"></section>
 
   <!-- AGY WAIT SCREEN MODAL -->
-  <div id="agy-wait-modal" class="modal-backdrop hidden">
+  <div id="agy-wait-modal" class="modal-backdrop hidden no-print">
     <div class="modal-card" style="text-align:center;">
       <div class="modal-header">
         <h2>⏳ Warte auf Antigravity (AGY)</h2>
@@ -308,14 +348,12 @@
       </div>
       <div class="modal-body" style="padding:18px 8px;">
         <div style="font-size:36px;margin-bottom:8px;">🚀</div>
-        <p id="agy-wait-msg" style="font-size:15px;font-weight:600;margin-bottom:10px;">
-          Auftrag wurde gespeichert!
-        </p>
+        <p id="agy-wait-msg" style="font-size:15px;font-weight:600;margin-bottom:10px;">Auftrag gespeichert!</p>
         <div class="info-banner" style="text-align:left;">
           <strong>Nächster Schritt:</strong><br />
           Öffne <strong>Antigravity</strong> (wähle <em>Hydrogen</em> oder <em>Neon</em>) und schreibe einfach:<br />
           <code class="lan-code">AGY Protokoll</code><br />
-          <span class="muted">Dieser Bildschirm aktualisiert sich automatisch, sobald AGY fertig ist.</span>
+          <span class="muted">Dieser Bildschirm lädt automatisch weiter, sobald AGY fertig ist.</span>
         </div>
         <div id="agy-wait-status" class="muted" style="margin-top:12px;">Prüfe Status alle 3 Sekunden...</div>
       </div>
@@ -323,21 +361,21 @@
   </div>
 
   <!-- SETTINGS & ANDROID PWA MODAL -->
-  <div id="settings-modal" class="modal-backdrop hidden">
+  <div id="settings-modal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Android-App &amp; KI-Einstellungen</h2>
+        <h2>Android-App &amp; Einstellungen</h2>
         <button class="btn-secondary-sm" onclick="closeSettingsModal()">✕</button>
       </div>
       <div class="modal-body">
         <div class="info-banner">
-          <strong>📱 Auf Android installieren (PWA):</strong><br />
-          Öffne im selben WLAN auf deinem Handy in Chrome diese URL:<br />
+          <strong>📱 Auf Android installieren:</strong><br />
+          Öffne die Home-Assistant-App auf deinem Android-Handy (Seitenleiste → <em>Klausurtrainer</em>) oder per Tailscale:<br />
           <code id="lan-url-display" class="lan-code">http://...</code><br />
-          Tippe dann auf <em>Menü (⋮) → „Zum Startbildschirm hinzufügen“</em>.
+          In Chrome über <em>Menü (⋮) → „Zum Startbildschirm hinzufügen“</em> als App installieren.
         </div>
         <div class="form-group" style="margin-top:16px;">
-          <label class="field-label" for="gemini-key-input">Gemini API-Key (optional, für KI-Aufgaben, Handschrift-Foto-Korrektur &amp; KI-Tutor)</label>
+          <label class="field-label" for="gemini-key-input">Optional: Gemini API-Key (Fallback ohne AGY)</label>
           <input id="gemini-key-input" type="password" class="input-ctrl" placeholder="AIza..." />
           <small class="muted" id="gemini-key-status">Status wird geladen...</small>
         </div>
