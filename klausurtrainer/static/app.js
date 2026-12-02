@@ -70,11 +70,11 @@ async function loadInfo() {
     document.getElementById("lan-url-display").textContent = info.lan_url;
     const badge = document.getElementById("status-badge");
     if (info.gcloud?.ok) {
-      badge.textContent = info.gemini_configured ? "NotebookLM + KI aktiv" : "NotebookLM aktiv";
+      badge.innerHTML = `<span class="dot"></span>${info.gemini_configured ? "Verbunden · KI" : "Verbunden"}`;
       badge.classList.remove("warn");
     } else {
-      badge.textContent = "NotebookLM prüfen";
-      badge.classList.add("warn");
+      badge.innerHTML = `<span class="dot"></span>Online`;
+      badge.classList.remove("warn");
     }
   } catch {}
 }
@@ -274,11 +274,13 @@ function renderGradeChart(history) {
       labels: labels.length ? labels : ["Start"],
       datasets: [
         {
-          label: "HSD Note (1,0 = beste)",
+          label: "Note",
           data: grades.length ? grades : [null],
-          borderColor: "#0073a5",
-          backgroundColor: "rgba(0,115,165,0.12)",
-          tension: 0.25,
+          borderColor: "#18181b",
+          backgroundColor: "rgba(24,24,27,0.06)",
+          borderWidth: 2,
+          pointRadius: 3,
+          tension: 0.3,
           fill: true,
         },
       ],
@@ -286,8 +288,10 @@ function renderGradeChart(history) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
       scales: {
-        y: { min: 1.0, max: 5.0, reverse: true },
+        x: { grid: { display: false } },
+        y: { min: 1.0, max: 5.0, reverse: true, grid: { color: "#ecece8" } },
       },
     },
   });
@@ -358,8 +362,8 @@ async function loadOpenAttempts() {
             <div class="resume-progress-bar"><div class="resume-progress-fill" style="width:${pct}%"></div></div>
           </div>
           <div class="resume-actions">
-            <button class="btn-moodle-primary" style="padding:7px 14px;font-size:13px;" onclick="resumeAttempt(${a.id})">▶ Fortführen</button>
-            <button class="btn-danger-sm" onclick="deleteOpenAttempt(${a.id})" title="Verwerfen">✕</button>
+            <button class="btn-primary" style="padding:6px 13px;font-size:12.5px;" onclick="resumeAttempt(${a.id})">Fortführen</button>
+            <button class="btn-icon-danger" onclick="deleteOpenAttempt(${a.id})" title="Verwerfen">✕</button>
           </div>
         </div>`;
       })
@@ -474,7 +478,7 @@ function loadAttemptIntoExam(att) {
     startTimer();
     renderWrittenPaperView(att);
   } else {
-    document.getElementById("exam-breadcrumb").textContent = `HSD / ${att.notebook_name} / E-Klausur`;
+    document.getElementById("exam-breadcrumb").textContent = `${att.notebook_name} / E-Klausur`;
     document.getElementById("exam-title").textContent = att.title;
     document.getElementById("exam-source-badge").textContent = genSrc;
     setActiveView("view-exam");
@@ -1167,7 +1171,7 @@ function renderWrittenPaperView(att) {
   sheet.innerHTML = `
     <div class="paper-header">
       <div class="paper-uni">
-        <span>Hochschule Düsseldorf (HSD) · Fachbereich Maschinenbau &amp; Verfahrenstechnik</span>
+        <span>Schriftliche Probeklausur</span>
         <span>${att.notebook_name}</span>
       </div>
       <h1 class="paper-title">${att.title}</h1>
@@ -1251,7 +1255,7 @@ function renderWrittenPaperView(att) {
           ${hintHtml}
           ${q.type === "ddmarker" ? inputHtml : `<div class="paper-work-space"></div>
           <details class="paper-answer-drawer no-print" ${ans ? "open" : ""}>
-            <summary>✍️ Lösung / Foto für Korrektur einreichen (${q.id.toUpperCase()})</summary>
+            <summary>Lösung oder Foto einreichen (Aufgabe ${idx + 1})</summary>
             <div class="paper-answer-inner">${inputHtml}</div>
           </details>`}
         </section>`;
