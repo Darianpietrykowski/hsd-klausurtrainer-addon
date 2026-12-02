@@ -24,7 +24,27 @@ if ("serviceWorker" in navigator) {
 
 document.addEventListener("DOMContentLoaded", async () => {
   initTheme();
-  await Promise.all([loadInfo(), loadNotebooks(), loadPresets(), loadStats(), loadOpenAttempts()]);
+  await Promise.all([loadInfo(), loadNotebooks(), loadPresets(), loadStats(), loadOpenAttempts(), loadExamDates()]);
+});
+
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    toggleCalcDrawer();
+    return;
+  }
+  const fcView = document.getElementById("view-flashcards");
+  const isTyping = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+  if (fcView && !fcView.classList.contains("hidden") && !isTyping) {
+    if (e.code === "Space") {
+      e.preventDefault();
+      flipFlashcard();
+    } else if (e.key === "ArrowRight") {
+      nextFlashcard();
+    } else if (e.key === "ArrowLeft") {
+      prevFlashcard();
+    }
+  }
 });
 
 /* Theme & Toasts */
@@ -43,12 +63,8 @@ function toggleTheme() {
 }
 
 function updateThemeIcon(theme) {
-  const icon = document.getElementById("theme-icon");
-  if (!icon) return;
-  icon.innerHTML =
-    theme === "dark"
-      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
-      : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+  const lbl = document.getElementById("theme-label");
+  if (lbl) lbl.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
 }
 
 function showToast(msg) {
@@ -110,35 +126,29 @@ function formatMdLite(text) {
 async function loadInfo() {
   try {
     const info = await apiFetch("/api/info");
-    document.getElementById("lan-url-display").textContent = info.lan_url;
-    const badge = document.getElementById("status-badge");
-    if (info.gcloud?.ok) {
-      badge.innerHTML = `<span class="dot"></span>${info.gemini_configured ? "Verbunden · KI" : "Verbunden"}`;
-      badge.classList.remove("warn");
-    } else {
-      badge.innerHTML = `<span class="dot"></span>Online`;
-      badge.classList.remove("warn");
-    }
+    const lanEl = document.getElementById("lan-url-display");
+    if (lanEl) lanEl.textContent = info.lan_url;
   } catch {}
 }
 
-const SUBJECT_COLORS = ["#4f46e5", "#0284c7", "#059669", "#d97706", "#7c3aed", "#db2777", "#0d9488", "#ea580c"];
-
 async function loadNotebooks() {
   const sel = document.getElementById("notebook-select");
-  const grid = document.getElementById("subject-cards-grid");
+  const pills = document.getElementById("subject-pills");
   sel.innerHTML = `<option value="">Notebooks werden geladen...</option>`;
   try {
     const data = await apiFetch("/api/notebooks");
     state.notebooks = data.notebooks || [];
     if (!state.notebooks.length) {
       sel.innerHTML = `<option value="">Keine Notebooks gefunden</option>`;
-      if (grid) grid.innerHTML = `<div class="muted">Keine Fächer gefunden.</div>`;
+      if (pills) pills.innerHTML = `<span class="muted">Keine Fächer gefunden.</span>`;
       return;
     }
-    sel.innerHTML = state.notebooks
-      .map((nb) => `<option value="${nb.id}">${nb.displayName}</option>`)
-      .join("");
+    const optsHtml = state.notebooks.map((nb) => `<option value="${nb.id}">${nb.displayName}</option>`).join("");
+    sel.innerHTML = optsHtml;
+    const planSel = document.getElementById("plan-subject");
+    if (planSel) planSel.innerHTML = optsHtml;
+    const statsSel = document.getElementById("stats-filter-subject");
+    if (statsSel) statsSel.innerHTML = `<option value="">Alle Fächer</option>` + optsHtml;
     renderSubjectCards();
     await onNotebookChange();
   } catch (err) {
@@ -147,19 +157,13 @@ async function loadNotebooks() {
 }
 
 function renderSubjectCards() {
-  const grid = document.getElementById("subject-cards-grid");
+  const pills = document.getElementById("subject-pills");
   const curId = document.getElementById("notebook-select").value;
-  if (!grid) return;
-  grid.innerHTML = state.notebooks
-    .map((nb, idx) => {
-      const col = SUBJECT_COLORS[idx % SUBJECT_COLORS.length];
-      const abbr = nb.displayName.slice(0, 2).toUpperCase();
+  if (!pills) return;
+  pills.innerHTML = state.notebooks
+    .map((nb) => {
       const active = nb.id === curId ? "active" : "";
-      return `
-      <button type="button" class="subject-tile ${active}" onclick="selectSubjectTile('${nb.id}')">
-        <div class="subject-dot" style="background:${col};">${abbr}</div>
-        <div class="subject-tile-name">${nb.displayName}</div>
-      </button>`;
+      return `<button type="button" class="subject-pill ${active}" onclick="selectSubjectTile('${nb.id}')">${nb.displayName}</button>`;
     })
     .join("");
 }
@@ -506,15 +510,43 @@ async function deleteOpenAttempt(attemptId) {
 }
 
 function setActiveView(viewId) {
-  ["view-dashboard", "view-flashcards", "view-exam", "view-written-exam", "view-single-learn", "view-result"].forEach((id) => {
-    document.getElementById(id).classList.toggle("hidden", id !== viewId);
+  [
+    "view-dashboard",
+    "view-flashcards",
+    "view-planner",
+    "view-stats",
+    "view-exam",
+    "view-written-exam",
+    "view-single-learn",
+    "view-result",
+  ].forEach((id) => {
+    document.getElementById(id)?.classList.toggle("hidden", id !== viewId);
   });
-  document.getElementById("nav-dashboard").classList.toggle("active", viewId === "view-dashboard");
+
+  const inExam = ["view-exam", "view-written-exam", "view-single-learn"].includes(viewId);
+  document.body.classList.toggle("in-exam-mode", inExam);
+
+  document.getElementById("nav-dashboard")?.classList.toggle("active", viewId === "view-dashboard");
   document.getElementById("nav-flashcards")?.classList.toggle("active", viewId === "view-flashcards");
-  document
-    .getElementById("nav-exam")
-    .classList.toggle("active", viewId === "view-exam" || viewId === "view-written-exam" || viewId === "view-single-learn");
-  document.getElementById("nav-result").classList.toggle("active", viewId === "view-result");
+  document.getElementById("nav-planner")?.classList.toggle("active", viewId === "view-planner");
+  document.getElementById("nav-stats")?.classList.toggle("active", viewId === "view-stats");
+  document.getElementById("nav-exam")?.classList.toggle("active", inExam);
+  document.getElementById("nav-result")?.classList.toggle("active", viewId === "view-result");
+
+  document.getElementById("mnav-dashboard")?.classList.toggle("active", viewId === "view-dashboard");
+  document.getElementById("mnav-flashcards")?.classList.toggle("active", viewId === "view-flashcards");
+  document.getElementById("mnav-planner")?.classList.toggle("active", viewId === "view-planner");
+  document.getElementById("mnav-stats")?.classList.toggle("active", viewId === "view-stats");
+}
+
+function showPlannerView() {
+  setActiveView("view-planner");
+  loadExamDates();
+}
+
+function showStatsView() {
+  setActiveView("view-stats");
+  loadStatsView();
 }
 
 function quickStartSingle() {
@@ -1918,27 +1950,78 @@ const FLASHCARD_DECKS = {
   ],
 };
 
-let fcState = { idx: 0, flipped: false, mastered: new Set() };
+let fcState = { idx: 0, flipped: false, mastered: new Set(), customCards: [] };
 
-function showFlashcardsView() {
+async function showFlashcardsView() {
   setActiveView("view-flashcards");
   const curNb = document.getElementById("notebook-select")?.selectedOptions?.[0]?.textContent || "";
   const fcSel = document.getElementById("fc-subject-select");
   if (fcSel && FLASHCARD_DECKS[curNb]) fcSel.value = curNb;
   fcState.idx = 0;
   fcState.flipped = false;
+  await loadAndRenderFlashcards();
+}
+
+async function loadAndRenderFlashcards() {
+  const subj = document.getElementById("fc-subject-select")?.value || "Regelungstechnik";
+  try {
+    const res = await apiFetch(`/api/flashcards?subject=${encodeURIComponent(subj)}`);
+    fcState.customCards = res.flashcards || [];
+  } catch {
+    fcState.customCards = [];
+  }
   renderFlashcard();
+}
+
+function getCombinedDeck(subj) {
+  const builtin = (FLASHCARD_DECKS[subj] || FLASHCARD_DECKS.Regelungstechnik).map((c, i) => ({
+    ...c,
+    _key: `${subj}:b:${i}`,
+    _customId: null,
+    _mastered: fcState.mastered.has(`${subj}:b:${i}`),
+  }));
+  const custom = fcState.customCards.map((c) => ({
+    front: c.front,
+    back: c.back,
+    _key: `c:${c.id}`,
+    _customId: c.id,
+    _mastered: Boolean(c.mastered),
+  }));
+  return [...custom, ...builtin];
+}
+
+function toggleAddFlashcardForm() {
+  document.getElementById("fc-add-form").classList.toggle("hidden");
+}
+
+async function saveNewFlashcard() {
+  const subj = document.getElementById("fc-subject-select")?.value || "Regelungstechnik";
+  const front = document.getElementById("fc-new-front").value.trim();
+  const back = document.getElementById("fc-new-back").value.trim();
+  if (!front || !back) return showToast("Bitte Vorder- und Rückseite ausfüllen.");
+  await apiFetch("/api/flashcards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subject: subj, front, back }),
+  });
+  document.getElementById("fc-new-front").value = "";
+  document.getElementById("fc-new-back").value = "";
+  document.getElementById("fc-add-form").classList.add("hidden");
+  fcState.idx = 0;
+  fcState.flipped = false;
+  await loadAndRenderFlashcards();
+  showToast("Karteikarte gespeichert");
 }
 
 function renderFlashcard() {
   const subj = document.getElementById("fc-subject-select")?.value || "Regelungstechnik";
-  const deck = FLASHCARD_DECKS[subj] || FLASHCARD_DECKS.Regelungstechnik;
+  const deck = getCombinedDeck(subj);
   if (fcState.idx >= deck.length) fcState.idx = 0;
   if (fcState.idx < 0) fcState.idx = deck.length - 1;
   const card = deck[fcState.idx];
 
   document.getElementById("fc-counter").textContent = `Karte ${fcState.idx + 1} / ${deck.length}`;
-  const masteredCount = deck.filter((_, i) => fcState.mastered.has(`${subj}:${i}`)).length;
+  const masteredCount = deck.filter((c) => c._mastered).length;
   document.getElementById("fc-mastered").textContent = `${masteredCount} gemeistert`;
 
   const inner = document.getElementById("fc-card-inner");
@@ -1969,16 +2052,155 @@ function nextFlashcard() {
   renderFlashcard();
 }
 
-function rateFlashcard(known) {
+async function rateFlashcard(known) {
   const subj = document.getElementById("fc-subject-select")?.value || "Regelungstechnik";
-  const key = `${subj}:${fcState.idx}`;
-  if (known) {
-    fcState.mastered.add(key);
-    showToast("Als gemeistert markiert");
-  } else {
-    fcState.mastered.delete(key);
+  const deck = getCombinedDeck(subj);
+  const card = deck[fcState.idx];
+  if (card?._customId) {
+    await apiFetch(`/api/flashcards/${card._customId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mastered: known }),
+    });
+    card._mastered = known;
+    fcState.customCards = fcState.customCards.map((c) => (c.id === card._customId ? { ...c, mastered: known } : c));
+  } else if (card) {
+    if (known) fcState.mastered.add(card._key);
+    else fcState.mastered.delete(card._key);
   }
+  if (known) showToast("Als gemeistert markiert");
   nextFlashcard();
+}
+
+/* =========================================================
+   PRÜFUNGSPLAN & FEHLERBUCH
+   ========================================================= */
+let examDatesCache = [];
+
+async function loadExamDates() {
+  try {
+    const data = await apiFetch("/api/exam-dates");
+    examDatesCache = data.exam_dates || [];
+    renderDashboardExamCountdowns();
+    renderPlanner();
+  } catch {}
+}
+
+function daysUntil(dateStr) {
+  const target = new Date(dateStr + "T00:00:00");
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+}
+
+function renderDashboardExamCountdowns() {
+  const box = document.getElementById("dashboard-exam-countdowns");
+  if (!box) return;
+  if (!examDatesCache.length) {
+    box.innerHTML = `<div class="muted">Noch keine Prüfungstermine eingetragen.</div>`;
+    return;
+  }
+  box.innerHTML = examDatesCache
+    .slice(0, 4)
+    .map((ed) => {
+      const d = daysUntil(ed.exam_date);
+      const badge = d > 0 ? `in ${d} Tagen` : d === 0 ? "Heute" : `vor ${Math.abs(d)} T.`;
+      return `
+      <div class="compact-row">
+        <span><strong>${ed.notebook_name}</strong><br><span class="muted">Ziel: ${String(ed.target_grade).replace(".", ",")}</span></span>
+        <span class="subtle-tag">${badge}</span>
+      </div>`;
+    })
+    .join("");
+}
+
+function renderPlanner() {
+  const box = document.getElementById("planner-list");
+  if (!box) return;
+  if (!examDatesCache.length) {
+    box.innerHTML = `<div class="card muted">Noch keine Prüfungen geplant. Füge oben dein erstes Klausurdatum hinzu.</div>`;
+    return;
+  }
+  box.innerHTML = examDatesCache
+    .map((ed) => {
+      const d = daysUntil(ed.exam_date);
+      const badge = d > 0 ? `in ${d} Tagen` : d === 0 ? "Heute" : "Vergangen";
+      return `
+      <div class="planner-card">
+        <div class="row-between">
+          <strong>${ed.notebook_name}</strong>
+          <span class="subtle-tag">${badge}</span>
+        </div>
+        <div class="muted">Datum: ${ed.exam_date} · Zielnote: ${String(ed.target_grade).replace(".", ",")}</div>
+        <div class="row-between" style="margin-top:4px;">
+          <button class="btn-primary" style="padding:7px 13px;font-size:12.5px;" onclick="practiceForSubject('${ed.notebook_id}')">Jetzt üben</button>
+          <button class="btn-icon-danger" onclick="deleteExamDate(${ed.id})" title="Löschen">✕</button>
+        </div>
+      </div>`;
+    })
+    .join("");
+}
+
+async function saveExamDate() {
+  const sel = document.getElementById("plan-subject");
+  const nbId = sel.value;
+  const nbName = sel.selectedOptions?.[0]?.textContent || "Fach";
+  const examDate = document.getElementById("plan-date").value;
+  const target = parseFloat(document.getElementById("plan-target").value) || 2.0;
+  if (!nbId || !examDate) return showToast("Bitte Fach und Datum wählen.");
+  await apiFetch("/api/exam-dates", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ notebook_id: nbId, notebook_name: nbName, exam_date: examDate, target_grade: target }),
+  });
+  await loadExamDates();
+  showToast("Prüfungstermin gespeichert");
+}
+
+async function deleteExamDate(id) {
+  await apiFetch(`/api/exam-dates/${id}`, { method: "DELETE" });
+  await loadExamDates();
+}
+
+async function practiceForSubject(nbId) {
+  await selectSubjectTile(nbId);
+  showDashboard();
+}
+
+async function loadStatsView() {
+  const nbId = document.getElementById("stats-filter-subject")?.value || "";
+  await loadStats(nbId);
+  const mBox = document.getElementById("mistakes-list");
+  if (!mBox) return;
+  try {
+    const url = nbId ? `/api/mistakes?notebook_id=${encodeURIComponent(nbId)}` : "/api/mistakes";
+    const data = await apiFetch(url);
+    const items = data.mistakes || [];
+    if (!items.length) {
+      mBox.innerHTML = `<div class="card muted">Noch keine Fehler erfasst – super!</div>`;
+      return;
+    }
+    mBox.innerHTML = items
+      .map(
+        (m) => `
+        <div class="mistake-card">
+          <div class="row-between" style="margin-bottom:6px;">
+            <strong>${m.notebook_name} · ${m.question.title || "Aufgabe"}</strong>
+            <span class="muted">${m.earned} / ${m.possible} Pkt.</span>
+          </div>
+          <div style="font-size:13.5px;margin-bottom:8px;">${formatMdLite(getPromptMd(m.question))}</div>
+          <div class="muted" style="margin-bottom:6px;"><strong>Feedback:</strong> ${m.feedback}</div>
+          <details>
+            <summary class="link-btn">Musterlösung anzeigen</summary>
+            <div style="margin-top:8px;padding:10px;background:var(--bg);border-radius:7px;font-size:13px;">
+              ${formatMdLite(getSolutionMd(m.question))}
+            </div>
+          </details>
+        </div>`
+      )
+      .join("");
+    renderMath(mBox);
+  } catch {}
 }
 
 /* =========================================================
@@ -2055,9 +2277,9 @@ function togglePomodoro() {
   if (pomo.interval) {
     clearInterval(pomo.interval);
     pomo.interval = null;
-    btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+    btn.textContent = "▶";
   } else {
-    btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+    btn.textContent = "❚❚";
     pomo.interval = setInterval(() => {
       pomo.rem -= 1;
       updatePomoDisplay();
@@ -2079,5 +2301,5 @@ function resetPomodoro() {
   pomo.rem = 25 * 60;
   updatePomoDisplay();
   const btn = document.getElementById("pomo-toggle-btn");
-  if (btn) btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  if (btn) btn.textContent = "▶";
 }
