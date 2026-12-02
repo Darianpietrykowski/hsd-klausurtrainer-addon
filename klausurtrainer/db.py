@@ -93,6 +93,24 @@ def init_db() -> None:
                 created_at TEXT NOT NULL,
                 completed_at TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS exam_dates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                notebook_id TEXT NOT NULL,
+                notebook_name TEXT NOT NULL,
+                exam_date TEXT NOT NULL,
+                target_grade REAL DEFAULT 2.0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS custom_flashcards (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                subject TEXT NOT NULL,
+                front_md TEXT NOT NULL,
+                back_md TEXT NOT NULL,
+                mastered INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
             """
         )
         conn.execute(
@@ -529,4 +547,154 @@ def complete_agy_job(job_id: int, result: dict[str, Any], attempt_id: Optional[i
         )
         conn.commit()
     return get_agy_job(job_id)
+
+
+def list_exam_dates() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM exam_dates ORDER BY exam_date ASC").fetchall()
+        return [
+            {
+                "id": r["id"],
+                "notebook_id": r["notebook_id"],
+                "notebook_name": r["notebook_name"],
+                "exam_date": r["exam_date"],
+                "target_grade": r["target_grade"],
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
+
+
+def upsert_exam_date(notebook_id: str, notebook_name: str, exam_date: str, target_grade: float = 2.0) -> dict[str, Any]:
+    now = utc_now()
+    with get_conn() as conn:
+        existing = conn.execute("SELECT id FROM exam_dates WHERE notebook_id = ?", (notebook_id,)).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE exam_dates SET notebook_name = ?, exam_date = ?, target_grade = ? WHERE id = ?",
+                (notebook_name, exam_date, target_grade, existing["id"]),
+            )
+            eid = existing["id"]
+        else:
+            cur = conn.execute(
+                "INSERT INTO exam_dates (notebook_id, notebook_name, exam_date, target_grade, created_at) VALUES (?, ?, ?, ?, ?)",
+                (notebook_id, notebook_name, exam_date, target_grade, now),
+            )
+            eid = int(cur.lastrowid)
+        conn.commit()
+        r = conn.execute("SELECT * FROM exam_dates WHERE id = ?", (eid,)).fetchone()
+        return dict(r)
+
+
+def delete_exam_date(exam_date_id: int) -> None:
+    with get_conn() as conn:
+        conn.execute("DELETE FROM exam_dates WHERE id = ?", (exam_date_id,))
+        conn.commit()
+
+
+def list_custom_flashcards(subject: Optional[str] = None) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        if subject:
+            rows = conn.execute(
+                "SELECT * FROM custom_flashcards WHERE subject = ? ORDER BY id DESC", (subject,)
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM custom_flashcards ORDER BY id DESC").fetchall()
+        return [
+            {
+                "id": r["id"],
+                "subject": r["subject"],
+                "front": r["front_md"],
+                "back": r["back_md"],
+                "mastered": bool(r["mastered"]),
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
+
+
+def add_custom_flashcard(subject: str, front_md: str, back_md: str) -> dict[str, Any]:
+    now = utc_now()
+    with get_conn() as conn:
+        cur = conn.execute(
+            "INSERT INTO custom_flashcards (subject, front_md, back_md, mastered, created_at) VALUES (?, ?, ?, 0, ?)",
+            (subject, front_md, back_md, now),
+        )
+        conn.commit()
+        return {
+            "id": int(cur.lastrowid),
+            "subject": subject,
+            "front": front_md,
+            "back": back_md,
+            "mastered": False,
+            "created_at": now,
+        }
+
+
+def toggle_flashcard_mastered(card_id: int, mastered: bool) -> None:
+    with get_conn() as conn:
+        conn.execute("UPDATE custom_flashcards SET mastered = ? WHERE id = ?", (1 if mastered else 0, card_id))
+        conn.commit()
+
+
+def delete_custom_flashcard(card_id: int) -> None:
+    with get_conn() as conn:
+        conn.execute("DELETE FROM custom_flashcards WHERE id = ?", (card_id,))
+        conn.commit()
+
+
+def list_mistakes(notebook_id: Optional[str] = None) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        if notebook_id:
+            rows = conn.execute(
+                """
+                SELECT id, notebook_id, notebook_name, title, exam_json, answers_json, grading_json, completed_at
+                FROM attempts WHERE completed_at IS NOT NULL AND notebook_id = ?
+                ORDER BY id DESC LIMIT 25
+                """,
+                (notebook_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, notebook_id, notebook_name, title, exam_json, answers_json, grading_json, completed_at
+                FROM attempts WHERE completed_at IS NOT NULL
+                ORDER BY id DESC LIMIT 25
+                """
+            ).fetchall()
+
+        mistakes: list[dict[str, Any]] = []
+        seen_titles: set[str] = set()
+        for r in rows:
+            exam = json.loads(r["exam_json"])
+            answers = json.loads(r["answers_json"]).get("answers", {})
+            results = (json.loads(r["grading_json"]) if r["grading_json"] else {}).get("results", {})
+            for q in exam.get("questions", []):
+                qid = q.get("id")
+                res = results.get(qid)
+                if not res:
+                    continue
+                earned = float(res.get("earned", 0.0))
+                possible = float(res.get("possible", q.get("points", 1.0)))
+                if earned < possible:
+                    dedup_key = f"{r['notebook_id']}:{q.get('title', qid)}"
+                    if dedup_key in seen_titles:
+                        continue
+                    seen_titles.add(dedup_key)
+                    mistakes.append(
+                        {
+                            "attempt_id": r["id"],
+                            "notebook_id": r["notebook_id"],
+                            "notebook_name": r["notebook_name"],
+                            "exam_title": r["title"],
+                            "question": q,
+                            "user_answer": answers.get(qid),
+                            "earned": earned,
+                            "possible": possible,
+                            "feedback": res.get("feedback", ""),
+                            "completed_at": r["completed_at"],
+                        }
+                    )
+        return mistakes[:30]
+
 
