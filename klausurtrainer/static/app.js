@@ -53,6 +53,14 @@ function renderMath(el) {
   } catch {}
 }
 
+function getPromptMd(q) {
+  return q?.prompt_md || q?.prompt || q?.question || q?.text || "";
+}
+
+function getSolutionMd(q) {
+  return q?.solution_md || q?.solution || q?.answer || "";
+}
+
 function formatMdLite(text) {
   if (!text) return "";
   return text
@@ -168,6 +176,15 @@ function setSeg(kind, val, btn) {
   state[kind] = val;
   btn.parentElement.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
   btn.classList.add("active");
+  if (kind === "mode" && val === "single") {
+    document.getElementById("num-questions").value = "1";
+    document.getElementById("duration-select").value = "0";
+  } else if (kind === "mode" && val !== "single") {
+    const nEl = document.getElementById("num-questions");
+    if (nEl.value === "1") nEl.value = "6";
+    const dEl = document.getElementById("duration-select");
+    if (dEl.value === "0") dEl.value = "45";
+  }
 }
 
 function getCurrentConfig() {
@@ -276,8 +293,8 @@ function renderGradeChart(history) {
         {
           label: "Note",
           data: grades.length ? grades : [null],
-          borderColor: "#18181b",
-          backgroundColor: "rgba(24,24,27,0.06)",
+          borderColor: "#4f46e5",
+          backgroundColor: "rgba(79,70,229,0.08)",
           borderWidth: 2,
           pointRadius: 3,
           tension: 0.3,
@@ -389,11 +406,13 @@ async function deleteOpenAttempt(attemptId) {
 }
 
 function setActiveView(viewId) {
-  ["view-dashboard", "view-exam", "view-written-exam", "view-result"].forEach((id) => {
+  ["view-dashboard", "view-exam", "view-written-exam", "view-single-learn", "view-result"].forEach((id) => {
     document.getElementById(id).classList.toggle("hidden", id !== viewId);
   });
   document.getElementById("nav-dashboard").classList.toggle("active", viewId === "view-dashboard");
-  document.getElementById("nav-exam").classList.toggle("active", viewId === "view-exam" || viewId === "view-written-exam");
+  document
+    .getElementById("nav-exam")
+    .classList.toggle("active", viewId === "view-exam" || viewId === "view-written-exam" || viewId === "view-single-learn");
   document.getElementById("nav-result").classList.toggle("active", viewId === "view-result");
 }
 
@@ -409,7 +428,11 @@ function showDashboard() {
 
 function showActiveExamView() {
   if (!state.currentAttempt) return showDashboard();
-  setActiveView(state.currentAttempt.exam_format === "written" ? "view-written-exam" : "view-exam");
+  if (state.currentAttempt.mode === "single") {
+    setActiveView("view-single-learn");
+  } else {
+    setActiveView(state.currentAttempt.exam_format === "written" ? "view-written-exam" : "view-exam");
+  }
 }
 
 function showResultView() {
@@ -472,7 +495,11 @@ function loadAttemptIntoExam(att) {
 
   populateFormulaDrawer();
 
-  if (att.exam_format === "written") {
+  if (att.mode === "single") {
+    setActiveView("view-single-learn");
+    stopTimer();
+    renderSingleLearnView(att);
+  } else if (att.exam_format === "written") {
     document.getElementById("written-source-badge").textContent = genSrc;
     setActiveView("view-written-exam");
     startTimer();
@@ -629,7 +656,7 @@ function renderCurrentQuestion() {
 
   document.getElementById("q-title-label").textContent = `${q.topic || ""} · ${q.title || ""}`;
   const promptEl = document.getElementById("q-prompt");
-  promptEl.innerHTML = formatMdLite(q.prompt_md);
+  promptEl.innerHTML = formatMdLite(getPromptMd(q));
   renderMath(promptEl);
 
   // Diagram / Figure
@@ -1034,11 +1061,11 @@ function renderResultView(att) {
           <strong>Frage ${idx + 1}: ${q.title}</strong>
           <strong>${r.earned} / ${r.possible} Pkt.</strong>
         </div>
-        <div style="margin:8px 0;">${formatMdLite(q.prompt_md)}</div>
+        <div style="margin:8px 0;">${formatMdLite(getPromptMd(q))}</div>
         <div class="muted"><strong>Deine Antwort:</strong> ${userText}</div>
         <div style="margin-top:6px;"><strong>Bewertung:</strong> ${r.feedback}</div>
         <div style="margin-top:8px;background:#f8fafc;padding:10px;border-radius:5px;">
-          <strong>Musterlösung:</strong><br>${formatMdLite(q.solution_md)}
+          <strong>Musterlösung:</strong><br>${formatMdLite(getSolutionMd(q))}
         </div>
         <div class="tutor-box">
           <button class="btn-secondary-sm" onclick="toggleTutor('${q.id}')">🎓 Erklär mir meinen Fehler (KI-Tutor)</button>
@@ -1115,46 +1142,55 @@ function getDiagramHtml(q) {
   if (q.diagram_svg) {
     return `${q.diagram_svg}${q.diagram_caption ? `<div class="diagram-caption">${q.diagram_caption}</div>` : ""}`;
   }
-  const txt = `${q.title || ""} ${q.prompt_md || ""} ${q.topic || ""}`.toLowerCase();
+  const mid = `arr-fb-${String(q.id || "q").replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const txt = `${q.title || ""} ${getPromptMd(q)} ${q.topic || ""}`.toLowerCase();
   if (txt.includes("regelkreis") || txt.includes("führungsübertragungsfunktion") || txt.includes("pol-nullstellen")) {
-    return `<svg viewBox="0 0 560 145" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">
-      <defs><marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/></marker></defs>
-      <line x1="20" y1="50" x2="105" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
-      <text x="28" y="42" font-size="13" fill="#0f172a">w(t)</text>
-      <circle cx="125" cy="50" r="14" fill="#fff" stroke="#0f172a" stroke-width="2"/>
-      <text x="103" y="44" font-size="12">+</text><text x="131" y="75" font-size="14" fill="#e11d48" font-weight="bold">−</text>
-      <line x1="139" y1="50" x2="205" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
-      <rect x="210" y="30" width="95" height="40" rx="4" fill="#eaf5f8" stroke="#0284c7" stroke-width="2"/>
-      <text x="257" y="55" text-anchor="middle" font-size="13" font-weight="bold">G_R(s)</text>
-      <line x1="305" y1="50" x2="360" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
-      <rect x="365" y="30" width="100" height="40" rx="4" fill="#eaf5f8" stroke="#0284c7" stroke-width="2"/>
-      <text x="415" y="55" text-anchor="middle" font-size="13" font-weight="bold">G_S(s)</text>
-      <line x1="465" y1="50" x2="540" y2="50" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
-      <text x="505" y="42" font-size="13" fill="#0f172a">y(t)</text>
-      <polyline points="495,50 495,115 125,115 125,68" fill="none" stroke="#0f172a" stroke-width="2" marker-end="url(#arr2)"/>
+    return `<svg viewBox="0 0 600 165" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;display:block;margin:0 auto;" font-family="system-ui,sans-serif">
+      <defs><marker id="${mid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0f172a"/></marker></defs>
+      <rect x="8" y="8" width="584" height="149" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+      <line x1="24" y1="62" x2="100" y2="62" stroke="#0f172a" stroke-width="1.8" marker-end="url(#${mid})"/>
+      <text x="58" y="51" text-anchor="middle" font-size="13" font-style="italic" font-family="Georgia,serif" fill="#0f172a">W(s)</text>
+      <circle cx="116" cy="62" r="12" fill="#fff" stroke="#0f172a" stroke-width="1.8"/>
+      <text x="96" y="52" font-size="12" font-weight="700">+</text><text x="125" y="90" font-size="14" fill="#dc2626" font-weight="700">−</text>
+      <line x1="128" y1="62" x2="196" y2="62" stroke="#0f172a" stroke-width="1.8" marker-end="url(#${mid})"/>
+      <text x="162" y="51" text-anchor="middle" font-size="12.5" font-style="italic" font-family="Georgia,serif" fill="#0f172a">E(s)</text>
+      <rect x="202" y="38" width="108" height="48" rx="6" fill="#f0f9ff" stroke="#0073a5" stroke-width="2"/>
+      <text x="256" y="67" text-anchor="middle" font-size="14" font-family="Georgia,serif" font-weight="700" fill="#0f172a"><tspan font-style="italic">G</tspan><tspan baseline-shift="sub" font-size="72%">R</tspan>(<tspan font-style="italic">s</tspan>)</text>
+      <line x1="310" y1="62" x2="366" y2="62" stroke="#0f172a" stroke-width="1.8" marker-end="url(#${mid})"/>
+      <rect x="372" y="38" width="112" height="48" rx="6" fill="#f0f9ff" stroke="#0073a5" stroke-width="2"/>
+      <text x="428" y="67" text-anchor="middle" font-size="14" font-family="Georgia,serif" font-weight="700" fill="#0f172a"><tspan font-style="italic">G</tspan><tspan baseline-shift="sub" font-size="72%">S</tspan>(<tspan font-style="italic">s</tspan>)</text>
+      <line x1="484" y1="62" x2="572" y2="62" stroke="#0f172a" stroke-width="1.8" marker-end="url(#${mid})"/>
+      <text x="548" y="51" text-anchor="middle" font-size="13" font-style="italic" font-family="Georgia,serif" fill="#0f172a">Y(s)</text>
+      <circle cx="520" cy="62" r="3.5" fill="#0f172a"/>
+      <polyline points="520,62 520,132 116,132 116,78" fill="none" stroke="#0f172a" stroke-width="1.8" marker-end="url(#${mid})"/>
     </svg><div class="diagram-caption">Abb.: Blockschaltbild des geschlossenen Standardregelkreises</div>`;
   }
   if (txt.includes("bode") && q.type !== "ddmarker") {
-    return `<svg viewBox="0 0 520 175" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">
-      <rect x="45" y="15" width="445" height="65" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
-      <rect x="45" y="95" width="445" height="60" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
-      <line x1="156" y1="15" x2="156" y2="155" stroke="#e2e8f0"/><line x1="267" y1="15" x2="267" y2="155" stroke="#e2e8f0"/><line x1="378" y1="15" x2="378" y2="155" stroke="#e2e8f0"/>
-      <polyline points="45,25 180,25 320,55 485,78" fill="none" stroke="#0284c7" stroke-width="2.2"/>
-      <path d="M 45 103 Q 190 105, 267 125 T 485 148" fill="none" stroke="#0f766e" stroke-width="2.2"/>
-      <text x="52" y="29" font-size="11" fill="#334155">|G(jω)| [dB]</text>
-      <text x="52" y="109" font-size="11" fill="#334155">φ(ω) [°]</text>
-      <text x="455" y="170" font-size="11" fill="#334155">ω (log)</text>
+    return `<svg viewBox="0 0 580 220" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;display:block;margin:0 auto;" font-family="system-ui,sans-serif">
+      <rect x="8" y="8" width="564" height="204" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+      <rect x="64" y="20" width="484" height="76" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+      <rect x="64" y="114" width="484" height="74" fill="#fff" stroke="#64748b" stroke-width="1.2"/>
+      <g stroke="#e2e8f0"><line x1="185" y1="20" x2="185" y2="188"/><line x1="306" y1="20" x2="306" y2="188"/><line x1="427" y1="20" x2="427" y2="188"/></g>
+      <polyline points="64,34 210,34 360,66 544,92" fill="none" stroke="#0073a5" stroke-width="2.2"/>
+      <path d="M 64 124 Q 210 126, 306 151 T 544 178" fill="none" stroke="#0f766e" stroke-width="2.2"/>
+      <text x="58" y="34" text-anchor="end" font-size="10.5" fill="#334155">|G| [dB]</text>
+      <text x="58" y="128" text-anchor="end" font-size="10.5" fill="#334155">φ [°]</text>
+      <text x="306" y="204" text-anchor="middle" font-size="11" fill="#334155">Kreisfrequenz ω (logarithmisch)</text>
     </svg><div class="diagram-caption">Abb.: Vorlage Bode-Diagramm (Amplituden- und Phasengang)</div>`;
   }
   if (txt.includes("hurwitz") || txt.includes("pol") || txt.includes("stabil")) {
-    return `<svg viewBox="0 0 320 150" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;">
-      <rect x="20" y="12" width="140" height="126" fill="#ecfdf5"/>
-      <rect x="160" y="12" width="140" height="126" fill="#fef2f2"/>
-      <line x1="20" y1="75" x2="300" y2="75" stroke="#0f172a" stroke-width="1.5"/>
-      <line x1="160" y1="12" x2="160" y2="138" stroke="#0f172a" stroke-width="1.5"/>
-      <text x="90" y="30" text-anchor="middle" font-size="11" fill="#166534" font-weight="bold">Stabil (Re(s) &lt; 0)</text>
-      <text x="230" y="30" text-anchor="middle" font-size="11" fill="#991b1b" font-weight="bold">Instabil (Re(s) &gt; 0)</text>
-      <text x="285" y="69" font-size="11">Re{s}</text><text x="166" y="22" font-size="11">Im{s}</text>
+    return `<svg viewBox="0 0 560 190" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;display:block;margin:0 auto;" font-family="system-ui,sans-serif">
+      <defs><marker id="${mid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0f172a"/></marker></defs>
+      <rect x="8" y="8" width="544" height="174" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+      <rect x="44" y="30" width="236" height="136" fill="#ecfdf5"/>
+      <rect x="280" y="30" width="236" height="136" fill="#fef2f2"/>
+      <rect x="44" y="30" width="472" height="136" fill="none" stroke="#cbd5e1" stroke-width="1"/>
+      <line x1="44" y1="98" x2="522" y2="98" stroke="#0f172a" stroke-width="1.6" marker-end="url(#${mid})"/>
+      <line x1="280" y1="166" x2="280" y2="22" stroke="#0f172a" stroke-width="1.6" marker-end="url(#${mid})"/>
+      <text x="528" y="102" font-size="11.5" font-family="Georgia,serif">Re{<tspan font-style="italic">s</tspan>}</text>
+      <text x="280" y="16" text-anchor="middle" font-size="11.5" font-family="Georgia,serif">Im{<tspan font-style="italic">s</tspan>}</text>
+      <text x="162" y="50" text-anchor="middle" font-size="12" fill="#166534" font-weight="700">Stabil (Re{s} &lt; 0)</text>
+      <text x="398" y="50" text-anchor="middle" font-size="12" fill="#991b1b" font-weight="700">Instabil (Re{s} &gt; 0)</text>
     </svg><div class="diagram-caption">Abb.: Polverteilung in der komplexen s-Ebene</div>`;
   }
   return "";
@@ -1190,12 +1226,12 @@ function renderWrittenPaperView(att) {
         const ans = state.answers[q.id];
         const diag = getDiagramHtml(q);
         const hintHtml =
-          att.mode === "training"
+          att.mode === "training" && (q.hint_1 || q.hint_2)
             ? `<div class="hints-box" style="margin-top:8px;">
-                 <button type="button" class="btn-secondary-sm" onclick="document.getElementById('wh1-${q.id}').classList.toggle('hidden')">💡 Tipp 1</button>
-                 <button type="button" class="btn-secondary-sm" onclick="document.getElementById('wh2-${q.id}').classList.toggle('hidden')">🧩 Ansatz</button>
-                 <div id="wh1-${q.id}" class="hint-text hidden">${formatMdLite(q.hint_1)}</div>
-                 <div id="wh2-${q.id}" class="hint-text hidden">${formatMdLite(q.hint_2)}</div>
+                 ${q.hint_1 ? `<button type="button" class="btn-secondary-sm" onclick="document.getElementById('wh1-${q.id}').classList.toggle('hidden')">💡 Tipp 1</button>` : ""}
+                 ${q.hint_2 ? `<button type="button" class="btn-secondary-sm" onclick="document.getElementById('wh2-${q.id}').classList.toggle('hidden')">🧩 Ansatz</button>` : ""}
+                 ${q.hint_1 ? `<div id="wh1-${q.id}" class="hint-text hidden">${formatMdLite(q.hint_1)}</div>` : ""}
+                 ${q.hint_2 ? `<div id="wh2-${q.id}" class="hint-text hidden">${formatMdLite(q.hint_2)}</div>` : ""}
                </div>`
             : "";
 
@@ -1250,7 +1286,7 @@ function renderWrittenPaperView(att) {
             <div class="paper-q-title">Aufgabe ${idx + 1}: ${q.title}</div>
             <div class="paper-q-pts">${q.points} Punkte</div>
           </div>
-          <div class="paper-q-body">${formatMdLite(q.prompt_md)}</div>
+          <div class="paper-q-body">${formatMdLite(getPromptMd(q))}</div>
           ${diag ? `<div class="paper-diagram">${diag}</div>` : ""}
           ${hintHtml}
           ${q.type === "ddmarker" ? inputHtml : `<div class="paper-work-space"></div>
@@ -1277,6 +1313,10 @@ function toggleFormulaDrawer(kind = "moodle") {
     document.getElementById("written-formula-drawer").classList.toggle("hidden");
     return;
   }
+  if (kind === "single") {
+    document.getElementById("single-formula-drawer").classList.toggle("hidden");
+    return;
+  }
   const drawer = document.getElementById("formula-drawer");
   const ws = document.getElementById("moodle-workspace");
   const isHidden = drawer.classList.contains("hidden");
@@ -1297,13 +1337,247 @@ function populateFormulaDrawer() {
       <p><strong>4..20 mA Stromschleife:</strong> $I = 4\\,\\text{mA} + 16\\,\\text{mA} \\cdot \\frac{x}{x_{\\max}}$</p>
       <p class="muted">Tipp: Im Konfigurator kannst du deine eigene Formelsammlung als PDF hochladen.</p>`;
 
-  ["formula-drawer-body", "written-formula-drawer-body"].forEach((id) => {
+  ["formula-drawer-body", "written-formula-drawer-body", "single-formula-drawer-body"].forEach((id) => {
     const body = document.getElementById(id);
     if (body) {
       body.innerHTML = html;
       if (!pdf) renderMath(body);
     }
   });
+}
+
+/* =========================================================
+   SINGLE-TASK FOCUS LEARNING MODE (1 Aufgabe)
+   ========================================================= */
+function renderSingleLearnView(att) {
+  const q = att.exam?.questions?.[0];
+  if (!q) return showDashboard();
+  state.currentQIdx = 0;
+
+  document.getElementById("single-subject-tag").textContent = `${att.notebook_name} · Einzelaufgabe`;
+  document.getElementById("single-topic-pill").textContent = q.topic || att.notebook_name;
+  document.getElementById("single-points-label").textContent = `${Number(q.points).toFixed(2).replace(".", ",")} Punkte`;
+  document.getElementById("single-title").textContent = q.title || "Übungsaufgabe";
+
+  const promptEl = document.getElementById("single-prompt");
+  promptEl.innerHTML = formatMdLite(q.prompt_md);
+  renderMath(promptEl);
+
+  const diagBox = document.getElementById("single-diagram-box");
+  const diagHtml = getDiagramHtml(q);
+  if (diagHtml) {
+    diagBox.innerHTML = diagHtml;
+    diagBox.classList.remove("hidden");
+  } else {
+    diagBox.innerHTML = "";
+    diagBox.classList.add("hidden");
+  }
+
+  document.getElementById("single-hint-1").classList.add("hidden");
+  document.getElementById("single-hint-2").classList.add("hidden");
+  const fb = document.getElementById("single-feedback");
+  fb.classList.add("hidden");
+  fb.classList.remove("ok", "wrong");
+
+  // Render widget into #single-widget reusing exact same interactive controls
+  const origWidget = document.getElementById("q-widget");
+  const singleWidget = document.getElementById("single-widget");
+  // Render directly into singleWidget by swapping target cleanly
+  renderQuestionWidgetInto(q, singleWidget);
+}
+
+function renderQuestionWidgetInto(q, box) {
+  const ans = state.answers[q.id];
+  if (q.type === "calculated") {
+    const val = ans?.value ?? "";
+    const unit = ans?.unit ?? "";
+    const units = q.config?.units || [];
+    const unitSelect = units.length
+      ? `<select id="calc-unit-sel" class="calc-unit" onchange="onCalcChange('${q.id}')">
+          <option value="">Auswählen ...</option>
+          ${units.map((u) => `<option value="${u.label}" ${unit === u.label ? "selected" : ""}>${u.label}</option>`).join("")}
+        </select>`
+      : `<span class="muted">${q.config?.expected_unit || ""}</span>`;
+    box.innerHTML = `
+      <div class="calc-row">
+        <label for="calc-val-inp"><strong>Antwort:</strong></label>
+        <input id="calc-val-inp" type="text" inputmode="decimal" class="calc-input" value="${String(val).replace(/"/g, "&quot;")}" oninput="onCalcChange('${q.id}')" placeholder="Zahlenwert" />
+        ${unitSelect}
+      </div>`;
+  } else if (q.type === "multichoice") {
+    const selected = new Set(Array.isArray(ans) ? ans : []);
+    const opts = q.config?.options || [];
+    box.innerHTML = `<div class="mc-list">${opts
+      .map(
+        (o) => `
+      <label class="mc-option">
+        <input type="checkbox" value="${o.id}" ${selected.has(o.id) ? "checked" : ""} onchange="onMcChangeIn('${q.id}', '${box.id}')" />
+        <span><strong>${o.id}.</strong> ${formatMdLite(o.text)}</span>
+      </label>`
+      )
+      .join("")}</div>`;
+    renderMath(box);
+  } else if (q.type === "ordering") {
+    const items = Array.isArray(ans) && ans.length ? ans : [...(q.config?.items || [])];
+    state.answers[q.id] = items;
+    box.innerHTML = `<div class="order-container">${items
+      .map(
+        (item, i) => `
+      <div class="order-card" draggable="true" data-idx="${i}" ondragstart="onOrderDragStart(event, ${i})" ondragover="event.preventDefault()" ondrop="onOrderDropSingle(event, '${q.id}', ${i}, '${box.id}')">
+        <div class="order-left">
+          <span class="drag-grip">⋮⋮</span>
+          <span>${formatMdLite(item)}</span>
+        </div>
+        <div class="order-btns">
+          <button type="button" onclick="moveOrderItemSingle('${q.id}', ${i}, -1, '${box.id}')" ${i === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" onclick="moveOrderItemSingle('${q.id}', ${i}, 1, '${box.id}')" ${i === items.length - 1 ? "disabled" : ""}>↓</button>
+        </div>
+      </div>`
+      )
+      .join("")}</div>`;
+  } else if (q.type === "ddmarker") {
+    const fVal = ans?.f ? `${Number(ans.f).toFixed(1)} Hz` : "Noch nicht gesetzt";
+    box.innerHTML = `
+      <div class="bode-wrap">
+        <canvas id="single-bode-canvas" width="640" height="320" class="bode-canvas"></canvas>
+        <div class="bode-chip-bar">
+          <span class="marker-chip">Grenzfrequenz</span>
+          <span class="muted">Klicken/Ziehen: <strong id="single-bode-ro">${fVal}</strong></span>
+        </div>
+      </div>`;
+    initBodeCanvas(q, "single-bode-canvas", "single-bode-ro");
+  } else {
+    const txt = ans?.text ?? "";
+    const imgUrl = (ans?.image_url ?? "").replace(/^\//, "");
+    box.innerHTML = `
+      <textarea id="single-written-inp" class="written-textarea" placeholder="Lösung oder Rechenweg hier eingeben – oder Foto hochladen..." oninput="onWrittenChange('${q.id}', 'single-written-inp')">${txt}</textarea>
+      <div class="photo-upload-row">
+        <label class="btn-secondary-sm" style="cursor:pointer;">
+          Handschrift-Foto hochladen
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="uploadHandwritingSingle('${q.id}', this)" />
+        </label>
+        <span class="muted" id="single-hw-status">${imgUrl ? "Foto gespeichert" : "Optional"}</span>
+      </div>
+      ${imgUrl ? `<img src="${imgUrl}" class="photo-preview" alt="Handschrift" />` : ""}`;
+  }
+}
+
+function onMcChangeIn(qid, boxId) {
+  const checked = Array.from(document.querySelectorAll(`#${boxId} input[type=checkbox]:checked`)).map((c) => c.value);
+  state.answers[qid] = checked;
+  scheduleAutoSave();
+}
+
+function onOrderDropSingle(e, qid, targetIdx, boxId) {
+  e.preventDefault();
+  if (dragSrcIdx === null || dragSrcIdx === targetIdx) return;
+  const arr = [...state.answers[qid]];
+  const [moved] = arr.splice(dragSrcIdx, 1);
+  arr.splice(targetIdx, 0, moved);
+  state.answers[qid] = arr;
+  dragSrcIdx = null;
+  renderQuestionWidgetInto(state.currentAttempt.exam.questions[0], document.getElementById(boxId));
+  scheduleAutoSave();
+}
+
+function moveOrderItemSingle(qid, idx, delta, boxId) {
+  const arr = [...state.answers[qid]];
+  const nIdx = idx + delta;
+  if (nIdx < 0 || nIdx >= arr.length) return;
+  [arr[idx], arr[nIdx]] = [arr[nIdx], arr[idx]];
+  state.answers[qid] = arr;
+  renderQuestionWidgetInto(state.currentAttempt.exam.questions[0], document.getElementById(boxId));
+  scheduleAutoSave();
+}
+
+async function uploadHandwritingSingle(qid, input) {
+  const file = input.files?.[0];
+  if (!file || !state.currentAttempt) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  const st = document.getElementById("single-hw-status");
+  if (st) st.textContent = "Wird hochgeladen...";
+  try {
+    const res = await apiFetch(`/api/exams/${state.currentAttempt.id}/upload-handwriting/${qid}`, {
+      method: "POST",
+      body: fd,
+    });
+    const prev = typeof state.answers[qid] === "object" ? state.answers[qid] : {};
+    state.answers[qid] = { ...prev, image_url: res.image_url };
+    renderQuestionWidgetInto(state.currentAttempt.exam.questions[0], document.getElementById("single-widget"));
+  } catch (err) {
+    alert("Foto-Upload fehlgeschlagen: " + err.message);
+  }
+}
+
+function revealSingleHint(num) {
+  const q = state.currentAttempt?.exam?.questions?.[0];
+  if (!q) return;
+  const el = document.getElementById(`single-hint-${num}`);
+  el.innerHTML = formatMdLite(num === 1 ? q.hint_1 : q.hint_2);
+  el.classList.remove("hidden");
+  renderMath(el);
+}
+
+async function checkSingleTask() {
+  const att = state.currentAttempt;
+  if (!att) return;
+  const q = att.exam.questions[0];
+  const btn = document.getElementById("btn-single-check");
+  btn.disabled = true;
+  btn.textContent = "Wird geprüft...";
+  try {
+    const data = await apiFetch(`/api/exams/${att.id}/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        answers: state.answers,
+        flags: [],
+        scratchpads: state.scratchpads,
+        elapsed_sec: state.elapsedSec,
+      }),
+    });
+    state.currentAttempt = data.attempt;
+    const r = data.attempt.grading?.results?.[q.id] || { earned: 0, possible: q.points, is_correct: false, feedback: "" };
+    const fb = document.getElementById("single-feedback");
+    fb.classList.remove("hidden", "ok", "wrong");
+    fb.classList.add(r.is_correct ? "ok" : "wrong");
+    fb.innerHTML = `
+      <div class="row-between" style="margin-bottom:6px;">
+        <strong>${r.is_correct ? "Richtig gelöst" : "Noch nicht ganz richtig"}</strong>
+        <strong>${r.earned} / ${r.possible} Punkte</strong>
+      </div>
+      <div style="margin-bottom:10px;">${r.feedback}</div>
+      <div style="background:#fff;padding:12px;border-radius:8px;border:1px solid var(--border);">
+        <strong>Musterlösung:</strong><br>${formatMdLite(q.solution_md)}
+      </div>`;
+    renderMath(fb);
+  } catch (err) {
+    alert("Fehler beim Prüfen: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Antwort prüfen";
+  }
+}
+
+async function nextSingleTask(useAgy = false) {
+  const cfg = state.currentAttempt?.config || getCurrentConfig();
+  const nextCfg = { ...cfg, mode: "single", num_questions: 1, duration_min: 0 };
+  if (useAgy) {
+    const res = await apiFetch("/api/agy/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ job_type: "generate_exam", payload: nextCfg }),
+    });
+    openAgyWait(res.job.id, "generate_exam", `Einzelaufgabe #${res.job.id} (${nextCfg.notebook_name}) gespeichert!`);
+  } else {
+    const data = await apiFetch("/api/exams/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(nextCfg),
+    });
+    loadAttemptIntoExam(data.attempt);
+  }
 }
 
 /* PDF Export (separate Klausurbogen vs Musterlösung) */
@@ -1321,10 +1595,11 @@ function printExamPdf(mode) {
         (q, i) => `
       <div class="print-q">
         <h3>Aufgabe ${i + 1}: ${q.title} (${q.points} Pkt.)</h3>
-        <div>${formatMdLite(q.prompt_md)}</div>
+        <div>${formatMdLite(getPromptMd(q))}</div>
+        ${getDiagramHtml(q) ? `<div style="margin:10px 0;">${getDiagramHtml(q)}</div>` : ""}
         ${
           isSol
-            ? `<div style="margin-top:8px;background:#f4f4f4;padding:8px;"><strong>Lösung:</strong><br>${formatMdLite(q.solution_md)}</div>`
+            ? `<div style="margin-top:8px;background:#f4f4f4;padding:8px;"><strong>Lösung:</strong><br>${formatMdLite(getSolutionMd(q))}</div>`
             : `<div style="height:80px;"></div>`
         }
       </div>`
