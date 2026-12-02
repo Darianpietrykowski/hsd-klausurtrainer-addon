@@ -1,5 +1,5 @@
 name: "HSD Klausurtrainer"
-version: "1.3.4"
+version: "1.3.5"
 slug: "klausurtrainer"
 description: "Klausurtrainer mit NotebookLM-Anbindung & AGY-Protokoll"
 arch:
@@ -10,7 +10,7 @@ boot: auto
 init: false
 ingress: true
 ingress_port: 8765
-ingress_entry: /v2
+ingress_entry: v2/
 panel_icon: mdi:school
 panel_title: Klausurtrainer
 ports:
