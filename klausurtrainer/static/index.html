@@ -1,84 +1,166 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <meta name="theme-color" content="#f7f7f5" />
-  <title>Klausurtrainer</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <title>Klausurtrainer Studio</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="styles.css?v=1.4.0" />
+  <link rel="stylesheet" href="styles.css?v=2.0.0" />
 </head>
 <body>
-  <!-- Calm Minimalist Topbar (no HSD badge) -->
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container no-print"></div>
+
+  <!-- Modern Studio Topbar -->
   <header class="topbar no-print">
     <div class="topbar-inner">
       <div class="topbar-left">
         <div class="brand" onclick="showDashboard()">
-          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
-            <path d="M8 7h6"/><path d="M8 11h8"/>
-          </svg>
-          <span class="brand-name">Klausurtrainer</span>
+          <div class="brand-logo-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              <path d="M8 7h6"/><path d="M8 11h8"/>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">Klausurtrainer</span>
+            <span class="brand-sub">Studio</span>
+          </div>
         </div>
         <nav class="topnav">
-          <button class="nav-link active" id="nav-dashboard" onclick="showDashboard()">Übersicht</button>
-          <button class="nav-link hidden" id="nav-exam" onclick="showActiveExamView()">Klausur</button>
+          <button class="nav-link active" id="nav-dashboard" onclick="showDashboard()">Dashboard</button>
+          <button class="nav-link" id="nav-flashcards" onclick="showFlashcardsView()">Karteikarten</button>
+          <button class="nav-link hidden" id="nav-exam" onclick="showActiveExamView()">Aktive Session</button>
           <button class="nav-link hidden" id="nav-result" onclick="showResultView()">Auswertung</button>
         </nav>
       </div>
+
       <div class="topbar-right">
-        <span id="status-badge" class="status-dot-pill"><span class="dot"></span>Verbunden</span>
-        <button class="btn-ghost" onclick="openSettingsModal()">Einstellungen</button>
+        <!-- Pomodoro Mini-Widget -->
+        <div class="pomodoro-pill" id="pomodoro-widget" title="Pomodoro Lern-Timer (25 Min.)">
+          <button type="button" class="pomo-btn" id="pomo-toggle-btn" onclick="togglePomodoro()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </button>
+          <span id="pomo-display" class="pomo-time">25:00</span>
+          <button type="button" class="pomo-reset" onclick="resetPomodoro()" title="Zurücksetzen">↺</button>
+        </div>
+
+        <!-- Scientific Calculator Drawer Button -->
+        <button class="icon-btn" onclick="toggleCalcDrawer()" title="Taschenrechner & Einheiten">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+        </button>
+
+        <!-- Theme Switcher -->
+        <button class="icon-btn" id="theme-toggle-btn" onclick="toggleTheme()" title="Hell / Dunkel wechseln">
+          <svg id="theme-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+
+        <span id="status-badge" class="status-dot-pill"><span class="dot"></span>Online</span>
+        <button class="btn-secondary-sm" onclick="openSettingsModal()">Einstellungen</button>
       </div>
     </div>
   </header>
 
-  <!-- VIEW 1: DASHBOARD & KONFIGURATOR -->
+  <!-- VIEW 1: DASHBOARD & STUDIO -->
   <main id="view-dashboard" class="container no-print">
+    <!-- Hero Banner -->
+    <section class="hero-banner">
+      <div class="hero-content">
+        <div class="hero-eyebrow">NotebookLM · Antigravity Protokoll</div>
+        <h1>Bereit für deine nächste Lernsession?</h1>
+        <p>Trainiere gezielt mit interaktiven Einzelaufgaben, originalgetreuen E-Klausuren, klassischen DIN-A4-Bögen oder Formel-Karteikarten.</p>
+        <div class="hero-cta-row">
+          <button class="btn-hero-primary" onclick="quickStartSingle()">1 Aufgabe sofort üben →</button>
+          <button class="btn-hero-glass" onclick="showFlashcardsView()">Formel-Karteikarten öffnen</button>
+        </div>
+      </div>
+      <div class="hero-orb"></div>
+    </section>
+
+    <!-- 4 Live KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon indigo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Notenschnitt</div>
+          <div class="kpi-value" id="kpi-avg-grade">—</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon emerald">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Abgeschlossen</div>
+          <div class="kpi-value" id="kpi-completed">0</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon amber">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Trefferquote</div>
+          <div class="kpi-value" id="kpi-accuracy">—</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon sky">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Offene Klausuren</div>
+          <div class="kpi-value" id="kpi-open-count">0</div>
+        </div>
+      </div>
+    </section>
+
     <!-- RESUME OPEN EXAMS -->
     <section id="open-attempts-card" class="resume-section hidden">
       <div class="section-head">
         <h2>Weiterarbeiten</h2>
-        <span class="muted">Automatisch gespeichert</span>
+        <span class="muted">Laufende Klausuren automatisch gespeichert</span>
       </div>
       <div id="open-attempts-list" class="resume-grid"></div>
     </section>
 
     <div class="dashboard-grid">
-      <!-- Left: Calm Exam Configurator -->
+      <!-- Left: Subject Visual Cards + Configurator -->
       <section class="card">
-        <div class="card-head">
-          <h1>Neue Klausur</h1>
-          <p class="subtitle">Wähle dein Fach und starte im gewünschten Prüfungsformat.</p>
-        </div>
-
-        <!-- Primary Controls: Clean & Calm -->
-        <div class="form-group">
-          <label class="field-label" for="notebook-select">Fach</label>
-          <div class="row-gap">
-            <select id="notebook-select" class="input-ctrl" onchange="onNotebookChange()">
-              <option value="">Fächer werden geladen...</option>
-            </select>
-            <button class="btn-icon" onclick="loadNotebooks()" title="Fächer neu laden" aria-label="Aktualisieren">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-            </button>
+        <div class="section-head">
+          <div>
+            <h2 style="font-size:18px;margin-bottom:2px;">Klausur &amp; Training starten</h2>
+            <span class="muted">Wähle ein Fach und stelle deinen Trainingsmodus ein</span>
           </div>
+          <button class="icon-btn" onclick="loadNotebooks()" title="Fächer aktualisieren">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
         </div>
 
-        <div class="form-row-2">
+        <!-- Visual Subject Cards Grid (synced with hidden select) -->
+        <select id="notebook-select" class="hidden" onchange="onNotebookChange()"></select>
+        <div id="subject-cards-grid" class="subject-grid">
+          <div class="muted">Fächer werden geladen...</div>
+        </div>
+
+        <!-- Format & Mode -->
+        <div class="form-row-2" style="margin-top:20px;">
           <div class="form-group">
             <label class="field-label">Format</label>
             <div class="segmented" id="format-seg">
               <button type="button" class="seg-btn active" data-val="eklausur" onclick="setSeg('format', 'eklausur', this)">E-Klausur</button>
-              <button type="button" class="seg-btn" data-val="written" onclick="setSeg('format', 'written', this)">Schriftlich</button>
+              <button type="button" class="seg-btn" data-val="written" onclick="setSeg('format', 'written', this)">Schriftlich (DIN A4)</button>
             </div>
           </div>
           <div class="form-group">
@@ -117,11 +199,10 @@
           </div>
         </div>
 
-        <!-- Collapsible Advanced Options (keeps main surface serene) -->
+        <!-- Collapsible Advanced Options -->
         <details class="advanced-panel">
-          <summary>Feineinstellungen, Unterlagen &amp; Presets</summary>
+          <summary>Feineinstellungen, Quellen, PDF-Unterlagen &amp; Presets</summary>
           <div class="advanced-body">
-            <!-- Sources -->
             <div class="form-group">
               <div class="row-between">
                 <label class="field-label">Quellen aus NotebookLM</label>
@@ -136,7 +217,6 @@
               </div>
             </div>
 
-            <!-- Question Types -->
             <div class="form-group">
               <label class="field-label">Aufgabentypen</label>
               <div class="chip-grid">
@@ -148,12 +228,11 @@
               </div>
             </div>
 
-            <!-- Uploads (custom styled dropzones instead of native file inputs) -->
             <div class="form-row-2">
               <div class="form-group" style="margin-bottom:0;">
                 <label class="field-label">Formelsammlung (PDF)</label>
                 <label class="file-drop">
-                  <span>PDF oder Bild auswählen</span>
+                  <span>PDF oder Bild hochladen</span>
                   <input type="file" id="upload-formula" accept=".pdf,image/*" class="hidden" onchange="uploadDoc('formula_sheet', this)" />
                 </label>
                 <div id="formula-doc-list" class="doc-list"></div>
@@ -161,14 +240,13 @@
               <div class="form-group" style="margin-bottom:0;">
                 <label class="field-label">Altklausur-Vorlage</label>
                 <label class="file-drop">
-                  <span>Altklausur hochladen</span>
+                  <span>Altklausur importieren</span>
                   <input type="file" id="upload-past" accept=".pdf,image/*" class="hidden" onchange="uploadDoc('past_exam', this)" />
                 </label>
                 <div id="past-doc-list" class="doc-list"></div>
               </div>
             </div>
 
-            <!-- Presets -->
             <div class="form-group" style="margin-top:16px;margin-bottom:0;">
               <label class="field-label">Vorlagen (Presets)</label>
               <div class="preset-row">
@@ -183,26 +261,26 @@
           </div>
         </details>
 
-        <!-- Primary Action Bar -->
+        <!-- Action Bar -->
         <div class="action-bar">
           <button id="btn-agy-exam" class="btn-primary btn-lg" onclick="startAgyExam(false)">
-            Mit AGY erstellen
+            Mit AGY (Hydrogen / Neon) erstellen
           </button>
           <button id="btn-start-exam" class="btn-outline btn-lg" onclick="startExam(false)">
-            Schnellstart
+            Sofort starten
           </button>
-          <button id="btn-weak-booster" class="btn-ghost-lg" onclick="startExam(true)">
-            Schwächen trainieren
+          <button id="btn-weak-booster" class="btn-soft-amber" onclick="startExam(true)">
+            Schwächen-Booster
           </button>
         </div>
       </section>
 
-      <!-- Right: Calm Stats Column -->
+      <!-- Right: Progress & Mastery -->
       <aside class="stats-col">
         <div class="card">
           <div class="section-head">
-            <h2>Fortschritt</h2>
-            <span class="muted">Notenverlauf</span>
+            <h2>Noten-Verlauf</h2>
+            <span class="subtle-tag">1,0 – 5,0</span>
           </div>
           <div class="chart-wrap">
             <canvas id="grade-chart"></canvas>
@@ -212,16 +290,65 @@
 
         <div class="card">
           <div class="section-head">
-            <h2>Themen-Fokus</h2>
-            <span class="muted">Genauigkeit</span>
+            <h2>Themen-Meisterschaft</h2>
+            <span class="muted">Schwächen zuerst</span>
           </div>
           <div id="weak-topics-list" class="weak-list">
-            <div class="muted">Nach deiner ersten abgeschlossenen Klausur siehst du hier deine Stärken und Schwächen.</div>
+            <div class="muted">Nach deiner ersten abgeschlossenen Klausur erscheinen hier deine Themen-Balken.</div>
           </div>
         </div>
       </aside>
     </div>
   </main>
+
+  <!-- VIEW 1B: KARTEIKARTEN / FORMEL-BLITZ-TRAINER -->
+  <section id="view-flashcards" class="container hidden no-print">
+    <div class="fc-shell">
+      <div class="section-head" style="margin-bottom:18px;">
+        <div>
+          <h1 style="margin:0;font-size:22px;">Formel- &amp; Konzept-Karteikarten</h1>
+          <p class="subtitle">Tippe auf die Karte zum Umdrehen – ideal zum schnellen Wiederholen zwischendurch.</p>
+        </div>
+        <div class="row-gap">
+          <select id="fc-subject-select" class="input-ctrl" style="width:auto;" onchange="renderFlashcard()">
+            <option value="Regelungstechnik">Regelungstechnik</option>
+            <option value="Messtechnik">Messtechnik</option>
+            <option value="Festigkeitslehre">Festigkeitslehre</option>
+            <option value="BWL">BWL</option>
+          </select>
+          <button class="btn-secondary-sm" onclick="showDashboard()">← Dashboard</button>
+        </div>
+      </div>
+
+      <div class="fc-progress-row">
+        <span id="fc-counter" class="subtle-tag">Karte 1 / 6</span>
+        <span id="fc-mastered" class="subtle-tag" style="color:var(--success);">0 gemeistert</span>
+      </div>
+
+      <div class="fc-stage" onclick="flipFlashcard()">
+        <div id="fc-card-inner" class="fc-card-inner">
+          <div class="fc-face fc-front">
+            <div class="fc-face-label">Frage / Formel</div>
+            <div id="fc-front-content" class="fc-content"></div>
+            <div class="fc-tap-hint">Klicken zum Umdrehen</div>
+          </div>
+          <div class="fc-face fc-back">
+            <div class="fc-face-label">Antwort &amp; Erklärung</div>
+            <div id="fc-back-content" class="fc-content"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fc-controls">
+        <button class="btn-outline" onclick="prevFlashcard()">← Vorherige</button>
+        <div class="row-gap">
+          <button class="btn-soft-amber" onclick="rateFlashcard(false)">Nochmal üben</button>
+          <button class="btn-success" onclick="rateFlashcard(true)">Sitzt perfekt ✓</button>
+        </div>
+        <button class="btn-outline" onclick="nextFlashcard()">Nächste →</button>
+      </div>
+    </div>
+  </section>
 
   <!-- VIEW 2A: E-KLAUSUR (MOODLE QUIZ LAYOUT) -->
   <section id="view-exam" class="hidden no-print">
@@ -235,6 +362,7 @@
           </div>
         </div>
         <div class="moodle-header-actions">
+          <button class="btn-secondary-sm" onclick="toggleCalcDrawer()">Rechner</button>
           <button class="btn-secondary-sm" onclick="toggleFormulaDrawer('moodle')">Formelsammlung</button>
           <button class="btn-secondary-sm" onclick="printExamPdf('exam')">PDF drucken</button>
           <div id="timer-wrap" class="timer-wrap">
@@ -308,13 +436,14 @@
   <section id="view-written-exam" class="hidden">
     <div class="paper-floating-bar no-print">
       <div class="paper-bar-left">
-        <button class="btn-secondary-sm" onclick="showDashboard()">← Übersicht</button>
+        <button class="btn-secondary-sm" onclick="showDashboard()">← Dashboard</button>
         <span id="written-source-badge" class="subtle-tag"></span>
       </div>
       <div class="paper-bar-right">
         <div id="written-timer-wrap" class="timer-wrap">
           <div class="timer-box" id="written-timer-box">Zeit <strong id="written-timer-display">0:45:00</strong></div>
         </div>
+        <button class="btn-secondary-sm" onclick="toggleCalcDrawer()">Rechner</button>
         <button class="btn-secondary-sm" onclick="toggleFormulaDrawer('written')">Formelsammlung</button>
         <button class="btn-secondary-sm" onclick="window.print()">PDF drucken</button>
         <button class="btn-outline" onclick="confirmSubmitExam()">Abgeben</button>
@@ -340,10 +469,11 @@
     <div class="single-shell">
       <div class="single-topbar">
         <div class="row-gap">
-          <button class="btn-secondary-sm" onclick="showDashboard()">← Übersicht</button>
+          <button class="btn-secondary-sm" onclick="showDashboard()">← Dashboard</button>
           <span id="single-subject-tag" class="subtle-tag"></span>
         </div>
         <div class="row-gap">
+          <button class="btn-secondary-sm" onclick="toggleCalcDrawer()">Rechner</button>
           <button class="btn-secondary-sm" onclick="toggleFormulaDrawer('single')">Formelsammlung</button>
         </div>
       </div>
@@ -353,7 +483,7 @@
           <span id="single-topic-pill" class="single-topic-pill">Thema</span>
           <span id="single-points-label" class="muted">2,00 Punkte</span>
         </div>
-        <h2 id="single-title" style="margin:0 0 12px 0;font-size:19px;">Aufgabe</h2>
+        <h2 id="single-title" style="margin:0 0 12px 0;font-size:20px;">Aufgabe</h2>
         <div id="single-prompt" class="q-prompt"></div>
         <div id="single-diagram-box" class="q-diagram-box hidden"></div>
         <div id="single-widget" class="q-widget"></div>
@@ -394,7 +524,7 @@
     <div class="card result-summary-card">
       <div class="result-top">
         <div>
-          <h1 id="res-title">Auswertung</h1>
+          <h1 id="res-title" style="margin:0 0 4px 0;">Auswertung</h1>
           <p class="subtitle" id="res-subtitle"></p>
         </div>
         <div class="grade-badge-box">
@@ -405,14 +535,52 @@
       </div>
       <div class="result-actions">
         <button class="btn-primary" onclick="retrySameConfig()">Neuer Versuch</button>
-        <button class="btn-outline" onclick="startExam(true)">Schwächen trainieren</button>
+        <button class="btn-soft-amber" onclick="startExam(true)">Schwächen-Booster</button>
         <button class="btn-secondary-sm" onclick="printExamPdf('solution')">PDF Musterlösung</button>
-        <button class="btn-ghost" onclick="showDashboard()">Zurück zur Übersicht</button>
+        <button class="btn-outline" onclick="showDashboard()">Dashboard</button>
       </div>
     </div>
 
     <div id="res-questions-list" class="res-questions-list"></div>
   </section>
+
+  <!-- FLOATING SCIENTIFIC CALCULATOR & UNIT CONVERTER DRAWER -->
+  <aside id="calc-drawer" class="calc-drawer hidden no-print">
+    <div class="calc-drawer-head">
+      <strong>Rechner &amp; Einheiten</strong>
+      <button class="btn-secondary-sm" onclick="toggleCalcDrawer()">✕</button>
+    </div>
+    <div class="calc-drawer-body">
+      <div class="form-group" style="margin-bottom:10px;">
+        <input id="sci-expr" type="text" class="input-ctrl" placeholder="z.B. 1 / (2 * pi * 0.02)" onkeydown="if(event.key==='Enter')evalSciCalc()" />
+        <div class="calc-btn-grid">
+          <button type="button" onclick="insSci('pi')">π</button>
+          <button type="button" onclick="insSci('2*pi*')">2π·</button>
+          <button type="button" onclick="insSci('sqrt(')">√</button>
+          <button type="button" onclick="insSci('log10(')">log₁₀</button>
+          <button type="button" onclick="insSci('20*log10(')">dB</button>
+          <button type="button" onclick="insSci('atan(')">atan</button>
+          <button type="button" onclick="insSci('^')">^</button>
+          <button type="button" class="calc-eq" onclick="evalSciCalc()">=</button>
+        </div>
+        <div id="sci-result" class="sci-result">Ergebnis: —</div>
+      </div>
+      <div class="unit-conv-box">
+        <label class="field-label">Schnell-Umrechner</label>
+        <div class="row-gap">
+          <input id="uconv-val" type="number" step="any" class="input-ctrl" placeholder="Wert" oninput="runUnitConv()" />
+          <select id="uconv-type" class="input-ctrl" onchange="runUnitConv()">
+            <option value="k2c">K → °C</option>
+            <option value="hz2rad">Hz → rad/s</option>
+            <option value="rad2hz">rad/s → Hz</option>
+            <option value="lin2db">Faktor → dB</option>
+            <option value="db2lin">dB → Faktor</option>
+          </select>
+        </div>
+        <div id="uconv-out" class="muted" style="margin-top:6px;font-weight:600;">—</div>
+      </div>
+    </div>
+  </aside>
 
   <!-- PRINTABLE PDF VIEW -->
   <section id="print-sheet" class="print-only"></section>
@@ -425,13 +593,14 @@
         <button class="btn-secondary-sm" onclick="cancelAgyWait()">✕</button>
       </div>
       <div class="modal-body" style="padding:16px 0 6px 0;">
-        <p id="agy-wait-msg" style="font-size:15px;font-weight:600;margin:0 0 12px 0;">Auftrag gespeichert.</p>
+        <div class="pulse-ring"></div>
+        <p id="agy-wait-msg" style="font-size:15px;font-weight:600;margin:0 0 12px 0;text-align:center;">Auftrag gespeichert.</p>
         <div class="info-banner">
-          Öffne <strong>Antigravity</strong> mit deinem gewählten Modell und schreibe:<br />
+          Öffne <strong>Antigravity</strong> (Hydrogen / Neon) und schreibe:<br />
           <code class="lan-code">AGY Protokoll</code><br />
-          <span class="muted">Diese Ansicht aktualisiert sich automatisch, sobald der Auftrag abgeschlossen ist.</span>
+          <span class="muted">Diese Seite öffnet das Ergebnis automatisch, sobald AGY fertig ist.</span>
         </div>
-        <div id="agy-wait-status" class="muted" style="margin-top:14px;">Prüfe Status...</div>
+        <div id="agy-wait-status" class="muted" style="margin-top:14px;text-align:center;">Prüfe Status...</div>
       </div>
     </div>
   </div>
@@ -446,7 +615,7 @@
       <div class="modal-body" style="padding-top:14px;">
         <div class="info-banner">
           <strong>Auf Android nutzen:</strong><br />
-          Über die Home-Assistant-App (Seitenleiste) oder direkt im Browser unter:<br />
+          In der Home-Assistant-App (Seitenleiste) oder im Browser unter:<br />
           <code id="lan-url-display" class="lan-code">http://...</code>
         </div>
         <div class="form-group" style="margin-top:16px;margin-bottom:0;">
@@ -461,6 +630,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=1.4.0"></script>
+  <script src="app.js?v=2.0.0"></script>
 </body>
 </html>
