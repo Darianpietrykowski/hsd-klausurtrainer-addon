@@ -52,11 +52,13 @@ app.add_middleware(
 
 @app.middleware("http")
 async def no_cache_middleware(request, call_next):
-    path = request.scope.get("path", "")
+    path = "/" + request.scope.get("path", "").lstrip("/")
     if path.startswith("/v2/"):
         request.scope["path"] = path[3:] or "/"
     elif path == "/v2":
         request.scope["path"] = "/"
+    else:
+        request.scope["path"] = path
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
