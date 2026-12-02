@@ -23,8 +23,43 @@ if ("serviceWorker" in navigator) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  initTheme();
   await Promise.all([loadInfo(), loadNotebooks(), loadPresets(), loadStats(), loadOpenAttempts()]);
 });
+
+/* Theme & Toasts */
+function initTheme() {
+  const saved = localStorage.getItem("kt_theme") || "light";
+  document.documentElement.setAttribute("data-theme", saved);
+  updateThemeIcon(saved);
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") || "light";
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("kt_theme", next);
+  updateThemeIcon(next);
+}
+
+function updateThemeIcon(theme) {
+  const icon = document.getElementById("theme-icon");
+  if (!icon) return;
+  icon.innerHTML =
+    theme === "dark"
+      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
+      : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+}
+
+function showToast(msg) {
+  const box = document.getElementById("toast-container");
+  if (!box) return;
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3400);
+}
 
 async function apiFetch(url, options = {}) {
   const relUrl = url.startsWith("/") ? url.slice(1) : url;
@@ -87,28 +122,58 @@ async function loadInfo() {
   } catch {}
 }
 
+const SUBJECT_COLORS = ["#4f46e5", "#0284c7", "#059669", "#d97706", "#7c3aed", "#db2777", "#0d9488", "#ea580c"];
+
 async function loadNotebooks() {
   const sel = document.getElementById("notebook-select");
+  const grid = document.getElementById("subject-cards-grid");
   sel.innerHTML = `<option value="">Notebooks werden geladen...</option>`;
   try {
     const data = await apiFetch("/api/notebooks");
     state.notebooks = data.notebooks || [];
     if (!state.notebooks.length) {
       sel.innerHTML = `<option value="">Keine Notebooks gefunden</option>`;
+      if (grid) grid.innerHTML = `<div class="muted">Keine Fächer gefunden.</div>`;
       return;
     }
     sel.innerHTML = state.notebooks
       .map((nb) => `<option value="${nb.id}">${nb.displayName}</option>`)
       .join("");
+    renderSubjectCards();
     await onNotebookChange();
   } catch (err) {
     sel.innerHTML = `<option value="">Fehler: ${err.message}</option>`;
   }
 }
 
+function renderSubjectCards() {
+  const grid = document.getElementById("subject-cards-grid");
+  const curId = document.getElementById("notebook-select").value;
+  if (!grid) return;
+  grid.innerHTML = state.notebooks
+    .map((nb, idx) => {
+      const col = SUBJECT_COLORS[idx % SUBJECT_COLORS.length];
+      const abbr = nb.displayName.slice(0, 2).toUpperCase();
+      const active = nb.id === curId ? "active" : "";
+      return `
+      <button type="button" class="subject-tile ${active}" onclick="selectSubjectTile('${nb.id}')">
+        <div class="subject-dot" style="background:${col};">${abbr}</div>
+        <div class="subject-tile-name">${nb.displayName}</div>
+      </button>`;
+    })
+    .join("");
+}
+
+async function selectSubjectTile(nbId) {
+  document.getElementById("notebook-select").value = nbId;
+  renderSubjectCards();
+  await onNotebookChange();
+}
+
 async function onNotebookChange() {
   const nbId = document.getElementById("notebook-select").value;
   if (!nbId) return;
+  renderSubjectCards();
   await Promise.all([loadSources(nbId), loadDocuments(nbId), loadStats(nbId)]);
 }
 
@@ -268,15 +333,42 @@ async function deleteSelectedPreset() {
   await loadPresets();
 }
 
-/* Stats & Chart */
+/* Stats & Chart + KPIs */
 async function loadStats(nbId = "") {
   try {
     const url = nbId ? `/api/stats?notebook_id=${encodeURIComponent(nbId)}` : "/api/stats";
     const data = await apiFetch(url);
-    renderGradeChart(data.history || []);
-    renderHistoryList(data.history || []);
-    renderWeakTopics(data.weak_topics || []);
+    const history = data.history || [];
+    const topics = data.weak_topics || [];
+    updateKpis(history, topics);
+    renderGradeChart(history);
+    renderHistoryList(history);
+    renderWeakTopics(topics);
   } catch {}
+}
+
+function updateKpis(history, topics) {
+  const avgEl = document.getElementById("kpi-avg-grade");
+  const compEl = document.getElementById("kpi-completed");
+  const accEl = document.getElementById("kpi-accuracy");
+  if (compEl) compEl.textContent = String(history.length);
+  if (avgEl) {
+    if (history.length) {
+      const avg = history.reduce((s, h) => s + Number(h.grade || 5), 0) / history.length;
+      avgEl.textContent = avg.toFixed(1).replace(".", ",");
+    } else {
+      avgEl.textContent = "—";
+    }
+  }
+  if (accEl) {
+    if (topics.length) {
+      const totE = topics.reduce((s, t) => s + Number(t.earned || 0), 0);
+      const totP = topics.reduce((s, t) => s + Number(t.possible || 0), 0);
+      accEl.textContent = totP > 0 ? `${Math.round((totE / totP) * 100)}%` : "—";
+    } else {
+      accEl.textContent = "—";
+    }
+  }
 }
 
 function renderGradeChart(history) {
@@ -336,17 +428,23 @@ function renderHistoryList(history) {
 function renderWeakTopics(topics) {
   const box = document.getElementById("weak-topics-list");
   if (!topics.length) {
-    box.innerHTML = `<div class="muted">Schließe deine erste Probeklausur ab, um Schwachstellen zu sehen.</div>`;
+    box.innerHTML = `<div class="muted">Nach deiner ersten abgeschlossenen Klausur erscheinen hier deine Themen-Balken.</div>`;
     return;
   }
   box.innerHTML = topics
-    .map(
-      (t) => `
-      <div class="stat-row">
-        <span>${t.topic}</span>
-        <strong style="color:${t.accuracy < 60 ? "#d93025" : "#137333"}">${t.accuracy}%</strong>
-      </div>`
-    )
+    .map((t) => {
+      const col = t.accuracy >= 75 ? "#059669" : t.accuracy >= 50 ? "#d97706" : "#e11d48";
+      return `
+      <div class="topic-bar-card">
+        <div class="row-between">
+          <span style="font-size:13px;font-weight:600;">${t.topic}</span>
+          <strong style="color:${col};font-size:13px;">${t.accuracy}%</strong>
+        </div>
+        <div class="topic-bar-track">
+          <div class="topic-bar-fill" style="width:${t.accuracy}%;background:${col};"></div>
+        </div>
+      </div>`;
+    })
     .join("");
 }
 
@@ -354,9 +452,11 @@ function renderWeakTopics(topics) {
 async function loadOpenAttempts() {
   const card = document.getElementById("open-attempts-card");
   const list = document.getElementById("open-attempts-list");
+  const kpiOpen = document.getElementById("kpi-open-count");
   try {
     const data = await apiFetch("/api/exams/open");
     const items = data.attempts || [];
+    if (kpiOpen) kpiOpen.textContent = String(items.length);
     if (!items.length) {
       card.classList.add("hidden");
       return;
@@ -406,14 +506,29 @@ async function deleteOpenAttempt(attemptId) {
 }
 
 function setActiveView(viewId) {
-  ["view-dashboard", "view-exam", "view-written-exam", "view-single-learn", "view-result"].forEach((id) => {
+  ["view-dashboard", "view-flashcards", "view-exam", "view-written-exam", "view-single-learn", "view-result"].forEach((id) => {
     document.getElementById(id).classList.toggle("hidden", id !== viewId);
   });
   document.getElementById("nav-dashboard").classList.toggle("active", viewId === "view-dashboard");
+  document.getElementById("nav-flashcards")?.classList.toggle("active", viewId === "view-flashcards");
   document
     .getElementById("nav-exam")
     .classList.toggle("active", viewId === "view-exam" || viewId === "view-written-exam" || viewId === "view-single-learn");
   document.getElementById("nav-result").classList.toggle("active", viewId === "view-result");
+}
+
+function quickStartSingle() {
+  const cfg = getCurrentConfig();
+  cfg.mode = "single";
+  cfg.num_questions = 1;
+  cfg.duration_min = 0;
+  apiFetch("/api/exams/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(cfg),
+  })
+    .then((data) => loadAttemptIntoExam(data.attempt))
+    .catch((err) => showToast("Fehler: " + err.message));
 }
 
 function showDashboard() {
@@ -892,15 +1007,15 @@ function initBodeCanvas(q, canvasId = "bode-canvas", readoutId = "bode-readout")
     ctx.strokeRect(padL, magTop, plotW, magH);
     ctx.strokeRect(padL, phTop, plotW, phH);
 
-    // Labels
-    ctx.fillText("Magnitude (dB)", 6, magTop + 14);
-    ctx.fillText("0 dB", 18, magTop + 20);
-    ctx.fillText("-20", 22, magTop + 66);
+    // Labels (spaced cleanly so Magnitude title and 0 dB never overlap)
+    ctx.fillText("dB", 10, magTop + 12);
+    ctx.fillText("0", 30, magTop + 22);
+    ctx.fillText("-20", 22, magTop + 68);
     ctx.fillText("-40", 22, magTop + 112);
 
-    ctx.fillText("Phase (deg)", 8, phTop + 14);
-    ctx.fillText("0°", 26, phTop + 16);
-    ctx.fillText("-45°", 20, phTop + phH / 2 + 4);
+    ctx.fillText("Phase", 8, phTop + 12);
+    ctx.fillText("0°", 28, phTop + 22);
+    ctx.fillText("-45°", 20, phTop + phH / 2 + 5);
     ctx.fillText("-90°", 20, phTop + phH - 4);
 
     // Magnitude curve: -10*log10(1 + (f/fG)^2)
@@ -1634,6 +1749,7 @@ async function saveSettings() {
   document.getElementById("gemini-key-input").value = "";
   closeSettingsModal();
   await loadInfo();
+  showToast("Einstellungen gespeichert");
 }
 
 /* =========================================================
@@ -1714,4 +1830,254 @@ function cancelAgyWait() {
     agyPollInterval = null;
   }
   document.getElementById("agy-wait-modal").classList.add("hidden");
+}
+
+/* =========================================================
+   3D FLASHCARDS (KARTEIKARTEN)
+   ========================================================= */
+const FLASHCARD_DECKS = {
+  Regelungstechnik: [
+    {
+      front: "Normierte Übertragungsfunktion eines **PT1-Glieds** & Bedeutung der $+1$ im Nenner?",
+      back: "$$G(s) = \\frac{K_P}{T_1 s + 1}$$\n\nDurch die $+1$ gilt $G(0) = K_P$ (direkte statische Verstärkung) und $T_1$ ist direkt die Zeitkonstante.",
+    },
+    {
+      front: "Wie hoch ist die Sprungantwort eines PT1-Glieds nach Ablauf der Zeitkonstante $t = T_1$?",
+      back: "$$y(T_1) = K_P u_0 \\left(1 - e^{-1}\\right) \\approx 63{,}2\\,\\%\\,\\text{des Endwerts}$$",
+    },
+    {
+      front: "Wie berechnen sich Eck-Kreisfrequenz $\\omega_g$ und Grenzfrequenz $f_g$ eines PT1-Glieds?",
+      back: "$$\\omega_g = \\frac{1}{T_1}, \\qquad f_g = \\frac{1}{2\\pi T_1}$$\nBei $f_g$ beträgt die Amplitude $-3\\,\\text{dB}$ und die Phase $-45^\\circ$.",
+    },
+    {
+      front: "Führungsübertragungsfunktion $G_w(s)$ im Standardregelkreis (Einheitsrückführung)?",
+      back: "$$G_w(s) = \\frac{G_R(s) \\cdot G_S(s)}{1 + G_R(s) \\cdot G_S(s)}$$",
+    },
+    {
+      front: "Bleibende Regeldifferenz $e(\\infty)$ bei einem P-Regler und PT1-Strecke (Einheitssprung)?",
+      back: "$$e(\\infty) = \\frac{1}{1 + K_R \\cdot K_S} > 0$$\nErst ein **I-Anteil** im Regler beseitigt die bleibende Abweichung vollständig ($e(\\infty) = 0$).",
+    },
+    {
+      front: "Hurwitz-Bedingung für ein Polynom 3. Grades $a_3 s^3 + a_2 s^2 + a_1 s + a_0 = 0$?",
+      back: "Alle $a_i > 0$ **und** $$a_2 \\cdot a_1 > a_3 \\cdot a_0$$",
+    },
+  ],
+  Messtechnik: [
+    {
+      front: "Umrechnung von Kelvin $T$ in Grad Celsius $\\vartheta$?",
+      back: "$$\\vartheta\\,[^\\circ\\text{C}] = T\\,[\\text{K}] - 273{,}15$$",
+    },
+    {
+      front: "Empfindlichkeit $E = \\frac{\\partial u_s}{\\partial R_s}$ eines unbelasteten Spannungsteilers?",
+      back: "$$u_s = U_0 \\frac{R_s}{R_v + R_s} \\Rightarrow E = U_0 \\frac{R_v}{(R_v + R_s)^2}$$",
+    },
+    {
+      front: "Brückengleichung einer **DMS-Viertelbrücke**?",
+      back: "$$\\frac{U_d}{U_0} \\approx \\frac{1}{4} \\cdot k \\cdot \\varepsilon$$\n($k \\approx 2{,}0$ ist der k-Faktor, $\\varepsilon = \\Delta l / l$ die Dehnung).",
+    },
+    {
+      front: "Ausgangsstrom einer $4 \\dots 20\\,\\text{mA}$-Stromschnittstelle bei Messwert $x$ ($0 \\dots x_{\\max}$)?",
+      back: "$$I = 4\\,\\text{mA} + 16\\,\\text{mA} \\cdot \\frac{x}{x_{\\max}}$$\nBei $I = 0\\,\\text{mA}$ liegt ein Kabelbruch vor.",
+    },
+    {
+      front: "Was fordert das **Nyquist-Shannon-Abtasttheorem**?",
+      back: "$$f_{\\text{Abtast}} > 2 \\cdot f_{\\max}$$\nAndernfalls entsteht Aliasing (Spiegelfrequenzen).",
+    },
+  ],
+  Festigkeitslehre: [
+    {
+      front: "Hookesches Gesetz für einachsigen Zug/Druck & Dehnung $\\varepsilon$?",
+      back: "$$\\sigma = E \\cdot \\varepsilon = \\frac{F}{A}, \\qquad \\Delta l = \\frac{F \\cdot l}{E \\cdot A}$$",
+    },
+    {
+      front: "Biegespannung $\\sigma_b$ an der Stelle $z$ eines Balkenquerschnitts?",
+      back: "$$\\sigma_b(z) = \\frac{M_b}{I_y} \\cdot z, \\qquad \\sigma_{b,\\max} = \\frac{|M_b|}{W_y}$$",
+    },
+    {
+      front: "Flächenträgheitsmoment $I_y$ und Widerstandsmoment $W_y$ eines Rechtecks ($b \\times h$)?",
+      back: "$$I_y = \\frac{b \\cdot h^3}{12}, \\qquad W_y = \\frac{b \\cdot h^2}{6}$$",
+    },
+    {
+      front: "Vergleichsspannung nach **von Mises** (Gestaltänderungsenergiehypothese)?",
+      back: "$$\\sigma_v = \\sqrt{\\sigma^2 + 3\\tau^2}$$",
+    },
+  ],
+  BWL: [
+    {
+      front: "Deckungsbeitrag (Stück & Gesamt) und Break-Even-Menge $x_{\\text{BEP}}$?",
+      back: "$$db = p - k_v, \\qquad DB = (p - k_v)\\cdot x, \\qquad x_{\\text{BEP}} = \\frac{K_{\\text{fix}}}{p - k_v}$$",
+    },
+    {
+      front: "Eigenkapitalrentabilität vs. Gesamtkapitalrentabilität?",
+      back: "$$\\text{EKR} = \\frac{\\text{Gewinn}}{\\text{EK}}, \\qquad \\text{GKR} = \\frac{\\text{Gewinn} + \\text{FK-Zinsen}}{\\text{GK}}$$",
+    },
+    {
+      front: "Kapitalwert $C_0$ einer Investition?",
+      back: "$$C_0 = -I_0 + \\sum_{t=1}^{n} \\frac{CF_t}{(1 + i)^t}$$",
+    },
+  ],
+};
+
+let fcState = { idx: 0, flipped: false, mastered: new Set() };
+
+function showFlashcardsView() {
+  setActiveView("view-flashcards");
+  const curNb = document.getElementById("notebook-select")?.selectedOptions?.[0]?.textContent || "";
+  const fcSel = document.getElementById("fc-subject-select");
+  if (fcSel && FLASHCARD_DECKS[curNb]) fcSel.value = curNb;
+  fcState.idx = 0;
+  fcState.flipped = false;
+  renderFlashcard();
+}
+
+function renderFlashcard() {
+  const subj = document.getElementById("fc-subject-select")?.value || "Regelungstechnik";
+  const deck = FLASHCARD_DECKS[subj] || FLASHCARD_DECKS.Regelungstechnik;
+  if (fcState.idx >= deck.length) fcState.idx = 0;
+  if (fcState.idx < 0) fcState.idx = deck.length - 1;
+  const card = deck[fcState.idx];
+
+  document.getElementById("fc-counter").textContent = `Karte ${fcState.idx + 1} / ${deck.length}`;
+  const masteredCount = deck.filter((_, i) => fcState.mastered.has(`${subj}:${i}`)).length;
+  document.getElementById("fc-mastered").textContent = `${masteredCount} gemeistert`;
+
+  const inner = document.getElementById("fc-card-inner");
+  inner.classList.toggle("flipped", fcState.flipped);
+
+  const frontEl = document.getElementById("fc-front-content");
+  const backEl = document.getElementById("fc-back-content");
+  frontEl.innerHTML = formatMdLite(card.front);
+  backEl.innerHTML = formatMdLite(card.back);
+  renderMath(frontEl);
+  renderMath(backEl);
+}
+
+function flipFlashcard() {
+  fcState.flipped = !fcState.flipped;
+  document.getElementById("fc-card-inner").classList.toggle("flipped", fcState.flipped);
+}
+
+function prevFlashcard() {
+  fcState.idx -= 1;
+  fcState.flipped = false;
+  renderFlashcard();
+}
+
+function nextFlashcard() {
+  fcState.idx += 1;
+  fcState.flipped = false;
+  renderFlashcard();
+}
+
+function rateFlashcard(known) {
+  const subj = document.getElementById("fc-subject-select")?.value || "Regelungstechnik";
+  const key = `${subj}:${fcState.idx}`;
+  if (known) {
+    fcState.mastered.add(key);
+    showToast("Als gemeistert markiert");
+  } else {
+    fcState.mastered.delete(key);
+  }
+  nextFlashcard();
+}
+
+/* =========================================================
+   SCIENTIFIC CALCULATOR & UNIT CONVERTER
+   ========================================================= */
+function toggleCalcDrawer() {
+  document.getElementById("calc-drawer").classList.toggle("hidden");
+}
+
+function insSci(snippet) {
+  const inp = document.getElementById("sci-expr");
+  inp.value += snippet;
+  inp.focus();
+}
+
+function evalSciCalc() {
+  const raw = (document.getElementById("sci-expr").value || "").trim();
+  const out = document.getElementById("sci-result");
+  if (!raw) return;
+  try {
+    const expr = raw
+      .replace(/,/g, ".")
+      .replace(/\^/g, "**")
+      .replace(/\bpi\b/gi, "Math.PI")
+      .replace(/\bsqrt\b/gi, "Math.sqrt")
+      .replace(/\blog10\b/gi, "Math.log10")
+      .replace(/\bln\b/gi, "Math.log")
+      .replace(/\batan\b/gi, "Math.atan")
+      .replace(/\bsin\b/gi, "Math.sin")
+      .replace(/\bcos\b/gi, "Math.cos")
+      .replace(/\btan\b/gi, "Math.tan")
+      .replace(/\bexp\b/gi, "Math.exp");
+    if (!/^[0-9+\-*/().,\s*MathPIsqrtlog10atancoeexp]+$/.test(expr.replace(/Math\.\w+/g, ""))) {
+      throw new Error("Ungültiger Ausdruck");
+    }
+    const val = Function(`"use strict"; return (${expr})`)();
+    out.textContent = `Ergebnis: ${Number(val).toPrecision(6).replace(/\.?0+$/, "")}`;
+  } catch {
+    out.textContent = "Fehler im Ausdruck";
+  }
+}
+
+function runUnitConv() {
+  const v = parseFloat(document.getElementById("uconv-val").value);
+  const t = document.getElementById("uconv-type").value;
+  const out = document.getElementById("uconv-out");
+  if (Number.isNaN(v)) {
+    out.textContent = "—";
+    return;
+  }
+  let res = "";
+  if (t === "k2c") res = `${(v - 273.15).toFixed(2)} °C`;
+  else if (t === "hz2rad") res = `${(v * 2 * Math.PI).toFixed(4)} rad/s`;
+  else if (t === "rad2hz") res = `${(v / (2 * Math.PI)).toFixed(4)} Hz`;
+  else if (t === "lin2db") res = `${(20 * Math.log10(Math.max(v, 1e-12))).toFixed(3)} dB`;
+  else if (t === "db2lin") res = `${Math.pow(10, v / 20).toFixed(4)} (Faktor)`;
+  out.textContent = res;
+}
+
+/* =========================================================
+   POMODORO STUDY TIMER
+   ========================================================= */
+let pomo = { rem: 25 * 60, interval: null };
+
+function updatePomoDisplay() {
+  const m = Math.floor(pomo.rem / 60);
+  const s = pomo.rem % 60;
+  const el = document.getElementById("pomo-display");
+  if (el) el.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function togglePomodoro() {
+  const btn = document.getElementById("pomo-toggle-btn");
+  if (pomo.interval) {
+    clearInterval(pomo.interval);
+    pomo.interval = null;
+    btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  } else {
+    btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+    pomo.interval = setInterval(() => {
+      pomo.rem -= 1;
+      updatePomoDisplay();
+      if (pomo.rem <= 0) {
+        clearInterval(pomo.interval);
+        pomo.interval = null;
+        showToast("Pomodoro-Block (25 Min.) geschafft! Zeit für 5 Min. Pause.");
+        resetPomodoro();
+      }
+    }, 1000);
+  }
+}
+
+function resetPomodoro() {
+  if (pomo.interval) {
+    clearInterval(pomo.interval);
+    pomo.interval = null;
+  }
+  pomo.rem = 25 * 60;
+  updatePomoDisplay();
+  const btn = document.getElementById("pomo-toggle-btn");
+  if (btn) btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
 }
