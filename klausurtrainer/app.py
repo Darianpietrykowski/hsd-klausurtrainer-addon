@@ -15,6 +15,7 @@ from ai_engine import generate_exam_with_ai, grade_written_answer, tutor_chat
 from db import (
     BASE_DIR,
     UPLOADS_DIR,
+    add_custom_flashcard,
     add_document,
     calculate_hsd_grade,
     complete_agy_job,
@@ -23,6 +24,8 @@ from db import (
     create_attempt,
     create_preset,
     delete_attempt,
+    delete_custom_flashcard,
+    delete_exam_date,
     delete_preset,
     get_agy_job,
     get_attempt,
@@ -30,12 +33,17 @@ from db import (
     get_gemini_api_key,
     get_stats,
     init_db,
+    list_custom_flashcards,
     list_documents,
+    list_exam_dates,
+    list_mistakes,
     list_open_attempts,
     list_pending_agy_jobs,
     list_presets,
     save_attempt_progress,
     set_setting,
+    toggle_flashcard_mastered,
+    upsert_exam_date,
 )
 from notebook_client import check_gcloud_status, list_notebooks, list_sources
 
@@ -553,6 +561,66 @@ def api_stats(notebook_id: Optional[str] = None) -> dict[str, Any]:
     return get_stats(notebook_id)
 
 
+@app.get("/api/mistakes")
+def api_mistakes(notebook_id: Optional[str] = None) -> dict[str, Any]:
+    return {"mistakes": list_mistakes(notebook_id)}
+
+
+class ExamDatePayload(BaseModel):
+    notebook_id: str
+    notebook_name: str
+    exam_date: str
+    target_grade: float = 2.0
+
+
+@app.get("/api/exam-dates")
+def api_list_exam_dates() -> dict[str, Any]:
+    return {"exam_dates": list_exam_dates()}
+
+
+@app.post("/api/exam-dates")
+def api_upsert_exam_date(payload: ExamDatePayload) -> dict[str, Any]:
+    return {"exam_date": upsert_exam_date(payload.notebook_id, payload.notebook_name, payload.exam_date, payload.target_grade)}
+
+
+@app.delete("/api/exam-dates/{exam_date_id}")
+def api_delete_exam_date(exam_date_id: int) -> dict[str, Any]:
+    delete_exam_date(exam_date_id)
+    return {"ok": True}
+
+
+class FlashcardPayload(BaseModel):
+    subject: str
+    front: str
+    back: str
+
+
+class FlashcardPatchPayload(BaseModel):
+    mastered: bool
+
+
+@app.get("/api/flashcards")
+def api_list_flashcards(subject: Optional[str] = None) -> dict[str, Any]:
+    return {"flashcards": list_custom_flashcards(subject)}
+
+
+@app.post("/api/flashcards")
+def api_add_flashcard(payload: FlashcardPayload) -> dict[str, Any]:
+    return {"flashcard": add_custom_flashcard(payload.subject, payload.front, payload.back)}
+
+
+@app.patch("/api/flashcards/{card_id}")
+def api_patch_flashcard(card_id: int, payload: FlashcardPatchPayload) -> dict[str, Any]:
+    toggle_flashcard_mastered(card_id, payload.mastered)
+    return {"ok": True}
+
+
+@app.delete("/api/flashcards/{card_id}")
+def api_delete_flashcard(card_id: int) -> dict[str, Any]:
+    delete_custom_flashcard(card_id)
+    return {"ok": True}
+
+
 class CreateAgyJobPayload(BaseModel):
     job_type: str  # "generate_exam" | "grade_exam"
     payload: dict[str, Any] = {}
@@ -563,6 +631,83 @@ class CompleteAgyJobPayload(BaseModel):
     exam: Optional[dict[str, Any]] = None
     grading: Optional[dict[str, Any]] = None
     message: str = ""
+
+
+def _normalize_and_validate_exam(exam: dict[str, Any], notebook_name: str = "Fach") -> dict[str, Any]:
+    """Normalize common field aliases (e.g. prompt -> prompt_md) and reject broken exams."""
+    questions = exam.get("questions")
+    if not isinstance(questions, list) or not questions:
+        raise HTTPException(status_code=422, detail="Exam must contain a non-empty 'questions' list.")
+
+    normalized: list[dict[str, Any]] = []
+    for idx, raw_q in enumerate(questions, start=1):
+        if not isinstance(raw_q, dict):
+            raise HTTPException(status_code=422, detail=f"Question #{idx} must be an object.")
+        q = dict(raw_q)
+        q["id"] = str(q.get("id") or f"q{idx}")
+        q["type"] = str(q.get("type") or "written").strip()
+        q["title"] = str(q.get("title") or f"Aufgabe {idx}").strip()
+        q["topic"] = str(q.get("topic") or notebook_name).strip()
+        try:
+            q["points"] = float(q.get("points", 2.0))
+        except (TypeError, ValueError):
+            q["points"] = 2.0
+
+        # Auto-map common LLM field aliases so prompts/solutions never render blank
+        prompt_md = (
+            q.get("prompt_md")
+            or q.get("prompt")
+            or q.get("question")
+            or q.get("text")
+            or q.get("stem")
+            or ""
+        )
+        prompt_md = str(prompt_md).strip()
+        if len(prompt_md) < 10:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Question '{q['id']}' is missing a valid 'prompt_md' (received < 10 chars).",
+            )
+        q["prompt_md"] = prompt_md
+
+        solution_md = (
+            q.get("solution_md")
+            or q.get("solution")
+            or q.get("answer")
+            or q.get("explanation")
+            or ""
+        )
+        q["solution_md"] = str(solution_md).strip()
+
+        hints_list = q.get("hints") if isinstance(q.get("hints"), list) else []
+        h1 = str(q.get("hint_1") or (hints_list[0] if len(hints_list) > 0 else "")).strip()
+        h2 = str(q.get("hint_2") or (hints_list[1] if len(hints_list) > 1 else "")).strip()
+        q["hint_1"] = h1 or "Überlegen Sie zuerst, welche Grundgleichung oder Methode aus der Formelsammlung passt."
+        q["hint_2"] = h2 or "Prüfen Sie gegebene Parameter, Vorzeichen und Einheiten Schritt für Schritt."
+
+        if q.get("diagram_svg"):
+            svg_str = str(q["diagram_svg"]).strip()
+            if "<svg" not in svg_str or "</svg>" not in svg_str:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Question '{q['id']}' has malformed 'diagram_svg' (missing <svg>...</svg>).",
+                )
+            q["diagram_svg"] = svg_str
+
+        q.setdefault("params", {})
+        cfg = q.get("config")
+        if not isinstance(cfg, dict):
+            cfg = {}
+        if q["type"] == "written":
+            cfg.setdefault("allow_photo", True)
+            cfg.setdefault("rubric", [])
+        q["config"] = cfg
+        normalized.append(q)
+
+    result = dict(exam)
+    result["questions"] = normalized
+    result.setdefault("generator_source", "agy_model")
+    return result
 
 
 @app.post("/api/agy/jobs")
@@ -592,13 +737,13 @@ def api_complete_agy_job(job_id: int, req: CompleteAgyJobPayload) -> dict[str, A
 
     if job["job_type"] == "generate_exam" and req.exam:
         cfg = job["payload"]
-        exam = req.exam
-        exam.setdefault("generator_source", "agy_model")
+        nb_name = cfg.get("notebook_name", "Fach")
+        exam = _normalize_and_validate_exam(req.exam, notebook_name=nb_name)
         duration_sec = max(0, int(cfg.get("duration_min", 45)) * 60)
         att_id = create_attempt(
             notebook_id=cfg.get("notebook_id", "manual"),
-            notebook_name=cfg.get("notebook_name", "Fach"),
-            title=exam.get("title") or f"AGY Klausur – {cfg.get('notebook_name', '')}",
+            notebook_name=nb_name,
+            title=exam.get("title") or f"AGY Klausur – {nb_name}",
             exam_format=cfg.get("exam_format", "eklausur"),
             mode=cfg.get("mode", "exam"),
             duration_sec=duration_sec,
