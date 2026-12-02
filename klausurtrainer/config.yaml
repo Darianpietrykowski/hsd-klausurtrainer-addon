@@ -1,5 +1,5 @@
-name: "HSD Klausurtrainer"
-version: "1.3.6"
+name: "Klausurtrainer"
+version: "1.4.0"
 slug: "klausurtrainer"
 description: "Klausurtrainer mit NotebookLM-Anbindung & AGY-Protokoll"
 arch:
