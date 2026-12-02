@@ -638,6 +638,7 @@ app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 
 
 @app.get("/")
+@app.get("/v2")
 def serve_index() -> FileResponse:
     return FileResponse(
         STATIC_DIR / "index.html",
